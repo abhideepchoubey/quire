@@ -299,6 +299,10 @@ canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   setZoom(app.tab.zoom * Math.exp(-clamp(e.deltaY, -60, 60) * 0.0045), '', e);
 }, { passive: false });
+// Pinching on a Mac trackpad.
+let pinch = 1;
+canvas.addEventListener('gesturestart', (e) => { e.preventDefault(); pinch = app.tab?.zoom || 1; });
+canvas.addEventListener('gesturechange', (e) => { e.preventDefault(); if (app.tab) setZoom(pinch * e.scale, '', e); });
 new ResizeObserver(() => { if (app.tab?.fit) fitTo(app.tab.fit); }).observe(canvas);
 
 export const repaint = (set) => pages.forEach((p) => p.near && (!set || set.has(p.i)) && paint(p));

@@ -1,4 +1,4 @@
-// Quire is a PDF editor for Linux.
+// Quire is a PDF editor for Linux, macOS and Windows.
 package main
 
 import (
@@ -19,7 +19,7 @@ import (
 
 var version = "dev"
 
-func init() { runtime.LockOSThread() } // GTK must own the main thread
+func init() { runtime.LockOSThread() } // the window must own the main thread
 
 func xdg(env, fallback string) string {
 	if d := os.Getenv(env); filepath.IsAbs(d) {
@@ -30,6 +30,24 @@ func xdg(env, fallback string) string {
 		h = os.TempDir()
 	}
 	return filepath.Join(h, fallback, "quire")
+}
+
+func folders() server.Dirs {
+	if d := os.Getenv("LOCALAPPDATA"); runtime.GOOS == "windows" && filepath.IsAbs(d) {
+		os.Setenv("PATH", os.Getenv("PATH")+";"+filepath.Join(os.Getenv("ProgramFiles"), "Tesseract-OCR"))
+		d = filepath.Join(d, "Quire")
+		c := filepath.Join(d, "Data")
+		return server.Dirs{Config: c, Data: c, State: c, Cache: filepath.Join(d, "Cache")}
+	}
+	if h, err := os.UserHomeDir(); err == nil && runtime.GOOS == "darwin" {
+		// Programs started from the Dock do not see the shell's PATH, and
+		// Tesseract usually comes from Homebrew or MacPorts.
+		os.Setenv("PATH", os.Getenv("PATH")+":/opt/homebrew/bin:/usr/local/bin:/opt/local/bin")
+		d := filepath.Join(h, "Library", "Application Support", "Quire")
+		return server.Dirs{Config: d, Data: d, State: d, Cache: filepath.Join(h, "Library", "Caches", "Quire")}
+	}
+	return server.Dirs{Config: xdg("XDG_CONFIG_HOME", ".config"), Data: xdg("XDG_DATA_HOME", ".local/share"),
+		Cache: xdg("XDG_CACHE_HOME", ".cache"), State: xdg("XDG_STATE_HOME", ".local/state")}
 }
 
 func main() {
@@ -53,8 +71,7 @@ func main() {
 			files = append(files, p)
 		}
 	}
-	dirs := server.Dirs{Config: xdg("XDG_CONFIG_HOME", ".config"), Data: xdg("XDG_DATA_HOME", ".local/share"),
-		Cache: xdg("XDG_CACHE_HOME", ".cache"), State: xdg("XDG_STATE_HOME", ".local/state")}
+	dirs := folders()
 	eng, err := engine.New(dirs.Cache)
 	if err != nil {
 		log.Fatal(err)
@@ -74,9 +91,10 @@ func main() {
 		return
 	}
 	if !*browser {
-		w, err := window.New("Quire", 1360, 880)
+		w, err := window.New("Quire", 1360, 880, filepath.Join(dirs.Cache, "webview"))
 		if err == nil {
 			s.Host = server.Host{OpenDialog: w.OpenDialog, SaveDialog: w.SaveDialog, Quit: w.Quit}
+			w.OnFiles = s.Queue
 			url, err := s.Listen()
 			if err != nil {
 				log.Fatal(err)

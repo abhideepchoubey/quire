@@ -3,6 +3,7 @@ import { $, h, popup, toast, settled } from './util.js';
 import { app, on, emit, send, pickTool } from './app.js';
 import { thumb, refreshMarks } from './panels.js';
 import { goTo } from './view.js';
+import { show, label } from './keys.js';
 
 const box = $('#organize');
 export const chosen = new Set();
@@ -73,7 +74,7 @@ box.addEventListener('keydown', (e) => {
   const el = e.target.closest('.sheet');
   if (!el) return;
   const i = +el.dataset.page;
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (e.ctrlKey) { chosen.has(i) ? chosen.delete(i) : chosen.add(i); mark(); } else choose([i]); anchor = i; }
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (e.ctrlKey || e.metaKey) { chosen.has(i) ? chosen.delete(i) : chosen.add(i); mark(); } else choose([i]); anchor = i; }
   const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!d) return;
   e.preventDefault(); e.stopPropagation();
@@ -88,16 +89,16 @@ box.addEventListener('contextmenu', (e) => {
   popup(e.clientX, e.clientY, [
     { icon: 'rotate-cw', label: 'Rotate right', run: () => pageOp('rotate') }, { icon: 'rotate-ccw', label: 'Rotate left', run: () => pageOp('rotateLeft') },
     { icon: 'copy', label: 'Duplicate', run: () => pageOp('duplicate') }, { icon: 'file-output', label: 'Extract to a new file', run: () => emit('extract') }, null,
-    { icon: 'trash-2', label: 'Delete', key: 'Del', run: () => pageOp('delete') }]);
+    { icon: 'trash-2', label: 'Delete', key: show('delete'), run: () => pageOp('delete') }]);
 });
-export function pageOp(k) {
-  const pages = picked(), s = pages.length > 1 ? 'pages' : 'page';
+export function pageOp(k, pages = picked()) {
+  const s = pages.length > 1 ? 'pages' : 'page';
   if (!pages.length) return toast('Select one or more pages first');
   if (k === 'rotate' || k === 'rotateLeft') return send({ op: 'rotate', pages, deg: k === 'rotate' ? 90 : 270, label: 'Rotate ' + s });
   if (k === 'duplicate') { chosen.clear(); return send({ op: 'duplicate', pages, label: 'Duplicate ' + s }); }
   if (pages.length >= app.tab.v.pages.length) return toast('A document needs at least one page', true);
   chosen.clear();
-  toast(pages.length > 1 ? `${pages.length} pages deleted. Press Ctrl+Z to bring them back` : 'Page deleted. Press Ctrl+Z to bring it back');
+  toast(pages.length > 1 ? `${pages.length} pages deleted. Press ${label('undo')} to bring them back` : `Page deleted. Press ${label('undo')} to bring it back`);
   return send({ op: 'deletePages', pages, label: 'Delete ' + s });
 }
 const redraw = settled(render);

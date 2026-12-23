@@ -10,8 +10,6 @@ import (
 	"image/png"
 	"math"
 	"net/http"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -141,7 +139,7 @@ func (s *Server) export(r *http.Request, d *doc) (any, error) {
 	return nil, errors.New("unknown format")
 }
 
-func done(n int, p string) any { return map[string]any{"files": n, "path": p} }
+func done(n int, p string) any { return map[string]any{"files": n, "path": filepath.ToSlash(p)} }
 
 func digits(n int) int { return len(strconv.Itoa(n)) }
 
@@ -220,21 +218,17 @@ func (s *Server) docx(b *base, pages []int) ([]byte, error) {
 	return buf.Bytes(), err
 }
 
+type printer struct {
+	Name    string `json:"name"`
+	Default bool   `json:"default"`
+}
+
 func printers() any {
-	type pr struct {
-		Name    string `json:"name"`
-		Default bool   `json:"default"`
+	l, ok := listPrinters()
+	if l == nil {
+		l = []printer{}
 	}
-	out := []pr{}
-	b, err := exec.Command("lpstat", "-e").Output()
-	if err != nil {
-		return map[string]any{"available": false, "printers": out}
-	}
-	def, _ := exec.Command("lpstat", "-d").Output()
-	for _, n := range strings.Fields(string(b)) {
-		out = append(out, pr{n, strings.HasSuffix(strings.TrimSpace(string(def)), ": "+n)})
-	}
-	return map[string]any{"available": true, "printers": out}
+	return map[string]any{"available": ok, "printers": l}
 }
 
 func (s *Server) print(r *http.Request, d *doc) (any, error) {
@@ -260,20 +254,7 @@ func (s *Server) print(r *http.Request, d *doc) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	args := []string{"-n", strconv.Itoa(max(1, min(q.Copies, 999))), "-t", d.name}
-	if q.Printer != "" {
-		args = append(args, "-d", q.Printer)
-	}
-	if q.Duplex {
-		args = append(args, "-o", "sides=two-sided-long-edge")
-	}
-	c := exec.Command("lp", append(args, "-")...)
-	c.Stdin = bytes.NewReader(f)
-	c.Env = append(os.Environ(), "LC_ALL=C")
-	if out, err := c.CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("printing failed: %s", strings.TrimSpace(string(out)))
-	}
-	return nil, nil
+	return nil, s.sendToPrinter(f, d.name, q.Printer, max(1, min(q.Copies, 999)), q.Duplex)
 }
 
 type match struct {

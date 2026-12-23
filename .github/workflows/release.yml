@@ -1,32 +1,93 @@
 name: build
 on:
   push:
-    branches: [main]
+    branches: [main, mac-app]
     tags: ['v*']
   pull_request:
 permissions:
   contents: read
 jobs:
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run: { shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y qpdf poppler-utils
+      - run: go vet ./...
+      - run: go test ./...
+
+  linux-windows:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
-      - run: sudo apt-get update && sudo apt-get install -y qpdf poppler-utils
-      - run: go vet ./...
-      - run: go test ./...
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+      - run: packaging/build.sh "${{ github.ref_type == 'tag' && github.ref_name || '0.0.1' }}" "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@v4
+        with: { name: linux-windows, path: dist/* }
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: packaging/mac/build.sh "${{ github.ref_type == 'tag' && github.ref_name || '0.0.1' }}"
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: dist/*.* }
+
+  # Installs the real packages the way people do, opens a document in the app
+  # window and closes it again.
+  try-mac:
+    needs: [mac, linux-windows]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - run: sh packaging/sums.sh
+      - run: sh packaging/mac/try.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "screen-${{ matrix.os }}", path: "*.png" }
+
+  try-windows:
+    needs: linux-windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, name: linux-windows }
+      - run: packaging/windows/try.ps1
+        shell: pwsh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: screen-windows, path: "*.png" }
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: test
+    needs: [test, try-mac, try-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with: { go-version-file: go.mod }
-      - run: packaging/build.sh "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY"
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - run: sh packaging/sums.sh
       # The release already exists when it was made on the website.
       - run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes

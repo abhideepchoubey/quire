@@ -5,11 +5,12 @@
 #   curl -fsSL .../install.sh | sh -s -- --uninstall
 #
 # QUIRE_URL     where to download from (default: the latest GitHub release)
-# QUIRE_PREFIX  where to install (default: ~/.local)
+# QUIRE_PREFIX  where to install on Linux (default: ~/.local)
 set -eu
 
 main() {
 	url=${QUIRE_URL:-https://github.com/@REPO@/releases/latest/download}
+	if [ "$(uname -s)" = Darwin ]; then mac "$@"; exit; fi
 	prefix=${QUIRE_PREFIX:-$HOME/.local}
 	bin=$prefix/bin apps=$prefix/share/applications
 	icons=$prefix/share/icons/hicolor/scalable/apps docs=$prefix/share/doc/quire
@@ -26,7 +27,7 @@ main() {
 	*) die "unknown option $1" ;;
 	esac
 
-	[ "$(uname -s)" = Linux ] || die "this build is for Linux"
+	[ "$(uname -s)" = Linux ] || die "this script is for Linux and macOS"
 	case $(uname -m) in
 	x86_64 | amd64) arch=amd64 ;;
 	aarch64 | arm64) arch=arm64 ;;
@@ -35,14 +36,7 @@ main() {
 	if ldd --version 2>&1 | grep -qi musl; then die "Quire needs a glibc based distribution"; fi
 	for t in tar sha256sum; do command -v $t >/dev/null || die "please install $t first"; done
 
-	tmp=$(mktemp -d)
-	trap 'rm -rf "$tmp"' EXIT
-	trap 'exit 1' INT TERM
-	file=quire-linux-$arch.tar.gz
-	say "Downloading Quire..."
-	get "$url/$file" "$tmp/$file"
-	get "$url/SHA256SUMS" "$tmp/SHA256SUMS"
-	(cd "$tmp" && grep " $file\$" SHA256SUMS >sum && sha256sum -c sum >/dev/null 2>&1) || die "the download is damaged, nothing was installed"
+	fetch "quire-linux-$arch.tar.gz"
 	tar -xzf "$tmp/$file" -C "$tmp"
 
 	mkdir -p "$bin" "$apps" "$icons" "$docs"
@@ -70,6 +64,51 @@ main() {
 		elif command -v zypper >/dev/null; then say "  sudo zypper install libwebkit2gtk-4_1-0"; fi
 	fi
 	command -v tesseract >/dev/null || say "To recognise text in scans, also install tesseract from your distribution."
+}
+
+# fetch puts a checked download into $tmp/$file.
+fetch() {
+	file=$1
+	tmp=$(mktemp -d)
+	trap 'rm -rf "$tmp"' EXIT
+	trap 'exit 1' INT TERM
+	say "Downloading Quire..."
+	get "$url/$file" "$tmp/$file"
+	get "$url/SHA256SUMS" "$tmp/SHA256SUMS"
+	(cd "$tmp" && grep " $file\$" SHA256SUMS >sum && $sum -c sum >/dev/null 2>&1) || die "the download is damaged, nothing was installed"
+}
+sum=sha256sum
+
+mac() {
+	sum="shasum -a 256"
+	apps=/Applications
+	[ -w "$apps" ] || apps=$HOME/Applications
+	app=$apps/Quire.app link=$HOME/.local/bin/quire
+	case ${1:-} in
+	--uninstall)
+		rm -rf "$app" "$HOME/Library/Caches/Quire"
+		rm -f "$link"
+		say "Quire is removed."
+		say "Your settings, signatures and digital IDs are still in ~/Library/Application Support/Quire."
+		return ;;
+	'') ;;
+	*) die "unknown option $1" ;;
+	esac
+	[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 13 ] || die "Quire needs macOS 13 or later"
+	fetch quire-macos.tar.gz
+	tar -xzf "$tmp/$file" -C "$tmp"
+	mkdir -p "$apps" "$(dirname "$link")"
+	rm -rf "$app"
+	mv "$tmp/Quire.app" "$app"
+	# The quire command opens files in the app.
+	cat >"$link" <<-END
+		#!/bin/sh
+		case \${1:-} in -*) exec "$app/Contents/MacOS/quire" "\$@" ;; esac
+		exec open -a "$app" "\$@"
+	END
+	chmod 755 "$link"
+	say "Installed $("$link" --version) in $apps."
+	say "Open it from Launchpad or Spotlight."
 }
 
 say() { printf '%s\n' "$*"; }

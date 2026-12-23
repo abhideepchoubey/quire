@@ -2,6 +2,8 @@
 import { h, icon, iconBtn, api, dialog, field, fail, toast, busy, confirmBox, stem, dirOf, upload, blobFromPath, ago } from './util.js';
 import { app, addTab, closeTab, adopt, finishEdit, savePrefs } from './app.js';
 
+// Paths use forward slashes everywhere; only what people read is turned.
+export const nice = (p) => (/^([A-Za-z]:|\/\/)/.test(p || '') ? p.replace(/\//g, '\\') : p);
 let lastDir = '';
 const startDir = () => lastDir || dirOf(app.tab?.v.path) || app.prefs.dir || app.start.home;
 const keepDir = (p) => { lastDir = dirOf(p); if (app.prefs.dir !== lastDir) savePrefs({ dir: lastDir }); };
@@ -14,7 +16,7 @@ export async function pickOpen({ title = 'Open a PDF', images = false, multiple 
   return l?.length ? l : null;
 }
 export async function pickSave(title, name) {
-  if (!name.startsWith('/')) name = startDir().replace(/\/?$/, '/') + name;
+  if (!/^(\/|[A-Za-z]:\/)/.test(name)) name = startDir().replace(/\/?$/, '/') + name;
   const r = await api('dialog', { Kind: 'save', Title: title, Name: name });
   const ext = name.match(/\.\w+$/)?.[0] || '';
   let p = r.unsupported ? await browse({ title, save: name.split('/').pop(), dir: dirOf(name) }) : r.path;

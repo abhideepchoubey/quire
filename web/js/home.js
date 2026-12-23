@@ -1,7 +1,7 @@
 // The start screen.
 import { $, h, icon, api, ago, fail, plural, toast } from './util.js';
 import { app, on, addTab, setToolbar } from './app.js';
-import { openDialog, openPath } from './files.js';
+import { openDialog, openPath, nice } from './files.js';
 import * as D from './dialogs.js';
 
 const home = $('#home');
@@ -15,6 +15,8 @@ function render() {
     ['combine', 'Combine files', 'Join PDFs and pictures into one', D.combine],
     ['signature', 'Sign a document', 'Draw, type or use a digital ID', then(() => setToolbar('sign', 'signature'))],
     ['lock', 'Lock or unlock', 'Add or remove a password', then(() => { setToolbar('protect', 'select'); app.tab.v.security.locked ? D.unlock() : D.protect(); })],
+    ['files', 'Delete or arrange pages', 'Remove, turn, copy and reorder', then(() => setToolbar('pages', 'select'))],
+    ['droplets', 'Add a watermark', 'On every page or just some', then(() => { setToolbar('edit', 'select'); D.watermark(); })],
     ['scan-text', 'Recognise text', 'Make scans searchable', then(D.ocr)],
     ['file-output', 'Export', 'To Word, pictures or plain text', then(() => D.exportAs())],
     ['minimize-2', 'Make it smaller', 'Shrink pictures for email', then(D.compress)],
@@ -29,7 +31,7 @@ function render() {
     rec.length ? h('div', { class: 'recent' }, rec.slice(0, 12).map((r) => {
       const cov = h('div', { class: 'cov' }, icon(r.locked ? 'lock' : 'file-text'));
       if (!r.locked) cover(r).then((u) => u && cov.replaceChildren(h('img', { src: u, alt: '' })));
-      return h('button', { title: r.path, onclick: () => openPath(r.path) }, cov, h('b', {}, r.name), h('small', {}, `${ago(r.time)}, ${plural(r.pages || 1, 'page')}`));
+      return h('button', { title: nice(r.path), onclick: () => openPath(r.path) }, cov, h('b', {}, r.name), h('small', {}, `${ago(r.time)}, ${plural(r.pages || 1, 'page')}`));
     })) : h('div', { class: 'empty', style: 'text-align:left;padding:4px 0' }, 'Documents you open will be listed here.')));
 }
 function cover(r) {

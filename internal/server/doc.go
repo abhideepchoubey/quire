@@ -256,7 +256,7 @@ type view struct {
 
 func (d *doc) view() view {
 	c := &d.cur
-	v := view{ID: d.id, Name: d.name, Path: d.path, Rev: c.base.rev, Seq: c.seq, Dirty: d.dirty(), Pages: c.base.pages,
+	v := view{ID: d.id, Name: d.name, Path: filepath.ToSlash(d.path), Rev: c.base.rev, Seq: c.seq, Dirty: d.dirty(), Pages: c.base.pages,
 		Annots: c.annots, Outline: c.base.outline, Fields: c.base.fields, Sigs: d.sigs, SigsStale: len(d.sigs) > 0 && c.seq != d.origSeq, Size: len(d.orig)}
 	if n := len(d.undo); n > 0 {
 		v.Undo = c.label

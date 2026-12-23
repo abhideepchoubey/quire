@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -61,10 +60,10 @@ func (s *Server) updatePrefs(fn func(map[string]any)) error {
 
 func (s *Server) remember(d *doc) {
 	s.updatePrefs(func(p map[string]any) {
-		out := []any{map[string]any{"path": d.path, "name": d.name, "time": time.Now().UTC().Format(time.RFC3339), "pages": len(d.cur.base.pages), "locked": d.cur.sec.User != "" || d.password != ""}}
+		out := []any{map[string]any{"path": filepath.ToSlash(d.path), "name": d.name, "time": time.Now().UTC().Format(time.RFC3339), "pages": len(d.cur.base.pages), "locked": d.cur.sec.User != "" || d.password != ""}}
 		if l, ok := p["recent"].([]any); ok {
 			for _, x := range l {
-				if m, ok := x.(map[string]any); ok && m["path"] != d.path && len(out) < 24 {
+				if m, ok := x.(map[string]any); ok && m["path"] != filepath.ToSlash(d.path) && len(out) < 24 {
 					out = append(out, m)
 				}
 			}
@@ -146,10 +145,8 @@ func (s *Server) recoverable() []recoverMeta {
 		if b, err := os.ReadFile(f); err != nil || json.Unmarshal(b, &m) != nil || m.ID != strings.TrimSuffix(filepath.Base(f), ".json") {
 			continue
 		}
-		if m.PID != os.Getpid() {
-			if c, err := os.ReadFile("/proc/" + strconv.Itoa(m.PID) + "/comm"); err == nil && strings.HasPrefix(string(c), "quire") {
-				continue // another window is still working on it
-			}
+		if m.PID != os.Getpid() && ours(m.PID) {
+			continue // another window is still working on it
 		}
 		out = append(out, m)
 	}

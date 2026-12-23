@@ -1,0 +1,37 @@
+# Checks the packages in dist/ on Windows: install, open, close, uninstall.
+$ErrorActionPreference = 'Stop'
+function Shot($name) {
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $b = [Windows.Forms.SystemInformation]::VirtualScreen
+  $i = New-Object Drawing.Bitmap $b.Width, $b.Height
+  [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
+  $i.Save("$PWD\$name.png")
+}
+Copy-Item testdata\contract.pdf $HOME
+$srv = Start-Process python '-m http.server 8123 --bind 127.0.0.1' -WorkingDirectory dist -PassThru -WindowStyle Hidden
+Start-Sleep 3
+$env:QUIRE_URL = 'http://127.0.0.1:8123'
+Get-Content dist\install.ps1 -Raw | Invoke-Expression
+Stop-Process $srv
+$exe = "$env:LOCALAPPDATA\Programs\Quire\quire.exe"
+if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Quire.lnk")) { throw 'no Start menu entry' }
+$p = Start-Process $exe "`"$HOME\contract.pdf`"" -PassThru
+$set = "$env:LOCALAPPDATA\Quire\Data\settings.json"
+$ok = $false
+foreach ($i in 1..60) { # a recent file proves the page ran in the window
+  if ((Test-Path $set) -and (Select-String -Quiet 'contract.pdf' $set)) { $ok = $true; break }
+  Start-Sleep 1
+}
+Start-Sleep 5
+Shot 'windows'
+$p.Refresh()
+"window: '$($p.MainWindowTitle)' exited: $($p.HasExited)"
+if (-not $ok) { throw 'the document did not open' }
+if (-not (Test-Path "$env:LOCALAPPDATA\Quire\Cache\webview")) { throw 'not using the native window' }
+Get-Content $set
+[void]$p.CloseMainWindow()
+if (-not $p.WaitForExit(15000)) { Shot 'failed'; throw 'did not close' }
+Start-Process "$env:LOCALAPPDATA\Programs\Quire\uninstall.exe" '/S' -Wait
+Start-Sleep 4
+if (Test-Path $exe) { throw 'still installed' }
+'all good'

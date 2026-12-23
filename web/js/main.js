@@ -1,6 +1,6 @@
 // Entry point: window chrome, toolbars, keyboard, start-up.
 import { $, h, icon, iconBtn, api, fail, toast, popup, settled } from './util.js';
-import { app, on, emit, loadPrefs, savePrefs, addTab, show, send, setToolbar, pickTool, finishEdit, select } from './app.js';
+import { app, on, emit, loadPrefs, savePrefs, addTab, show, send, setToolbar, pickTool, finishEdit, select, pageText } from './app.js';
 import * as V from './view.js';
 import * as T from './tools.js';
 import './props.js';
@@ -9,6 +9,7 @@ import * as O from './organize.js';
 import * as F from './files.js';
 import * as D from './dialogs.js';
 import * as S from './sigs.js';
+import * as K from './keys.js';
 import './home.js';
 
 // ---- What each mode offers. Items: [icon, label, tool or function, flags]
@@ -44,18 +45,18 @@ const rail = $('#rail'), bar = $('#toolbar');
 const chrome = settled(() => {
   const t = app.tab;
   document.title = t ? `${t.v.name}${t.v.dirty ? ' (edited)' : ''} - Quire` : 'Quire';
-  $('#tabs').replaceChildren(...app.tabs.map((x) => h('div', { class: 'tab' + (x === t ? ' on' : ''), role: 'tab', tabindex: '0', 'aria-selected': String(x === t), title: x.v.path || x.v.name, onclick: () => show(x), onauxclick: (e) => e.button === 1 && F.tryClose(x), onkeydown: (e) => e.key === 'Enter' && e.target === e.currentTarget && show(x) },
+  $('#tabs').replaceChildren(...app.tabs.map((x) => h('div', { class: 'tab' + (x === t ? ' on' : ''), role: 'tab', tabindex: '0', 'aria-selected': String(x === t), title: F.nice(x.v.path) || x.v.name, onclick: () => show(x), onauxclick: (e) => e.button === 1 && F.tryClose(x), onkeydown: (e) => e.key === 'Enter' && e.target === e.currentTarget && show(x) },
     x.v.dirty && h('i', { title: 'Unsaved changes' }), x.v.security.locked && icon('lock'), h('span', {}, x.v.name), h('button', { title: 'Close', 'aria-label': `Close ${x.v.name}`, onclick: (e) => { e.stopPropagation(); F.tryClose(x); } }, icon('x')))),
     app.tabs.length ? h('button', { class: 'tabAdd', title: 'Open another PDF', 'aria-label': 'Open another PDF', onclick: () => F.openDialog() }, icon('plus')) : '');
   const v = t?.v;
   const b = (ic, title, run, off, c = 'doc') => h('button', { class: c, title, 'aria-label': title, disabled: !!off, onclick: run }, icon(ic));
   $('#topActions').replaceChildren(
-    b('undo-2', v?.undo ? `Undo ${v.undo.toLowerCase()} (Ctrl+Z)` : 'Undo', undo, !v?.undo), b('redo-2', v?.redo ? `Redo ${v.redo.toLowerCase()} (Ctrl+Shift+Z)` : 'Redo', redo, !v?.redo), h('hr', { class: 'doc' }),
-    b('printer', 'Print (Ctrl+P)', D.print),
+    b('undo-2', v?.undo ? K.tip(`Undo ${v.undo.toLowerCase()}`, 'undo') : 'Undo', undo, !v?.undo), b('redo-2', v?.redo ? K.tip(`Redo ${v.redo.toLowerCase()}`, 'redo') : 'Redo', redo, !v?.redo), h('hr', { class: 'doc' }),
+    b('printer', K.tip('Print', 'print'), D.print),
     b(dark() ? 'sun' : 'moon', dark() ? 'Light appearance' : 'Dark appearance', () => { savePrefs({ theme: dark() ? 'light' : 'dark' }); emit('theme'); }, false, ''),
     b('ellipsis', 'More', more, false, ''),
-    h('button', { class: 'save doc', disabled: !v?.dirty, title: 'Save (Ctrl+S)', onclick: () => F.save() }, icon(v?.dirty ? 'save' : 'check'), v?.dirty ? 'Save' : 'Saved'));
-  rail.replaceChildren(...Object.entries(MODES).map(([k, [ic, l]]) => h('button', { class: k === app.mode ? 'on' : '', 'aria-pressed': String(k === app.mode), onclick: () => mode(k) }, h('b', {}, icon(ic)), l)));
+    h('button', { class: 'save doc', disabled: !v?.dirty, title: K.tip('Save', 'save'), onclick: () => F.save() }, icon(v?.dirty ? 'save' : 'check'), v?.dirty ? 'Save' : 'Saved'));
+  rail.replaceChildren(...Object.entries(MODES).map(([k, [ic, l]]) => h('button', { class: k === app.mode ? 'on' : '', 'aria-pressed': String(k === app.mode), title: K.tip(l, 'm:' + k), onclick: () => mode(k) }, h('b', {}, icon(ic)), l)));
   drawBar(); banner(); pager();
 });
 const toolbar = settled(() => drawBar());
@@ -67,7 +68,7 @@ function drawBar() {
   for (const x of MODES[app.mode][2]()) {
     if (!x) { bar.append(h('hr')); continue; }
     const on = x.tool && x.tool === app.tool;
-    bar.append(h('button', { class: [on && 'on', x.big && 'big', x.risk && 'risk'].filter(Boolean).join(' '), disabled: !!x.off, 'aria-pressed': x.tool ? String(on) : null, onclick: () => { emit('pop'); if (!x.tool) return x.run(); pickTool(x.tool); if (x.tool === 'cert') { if (app.tab.v.security.restricted) return emit('restricted'); toast('Drag a box where the signature should appear'); } } }, icon(x.ic), x.l, x.c && h('span', { class: 'dot', style: `background:${app.tools[x.tool]?.color || 'transparent'}` })));
+    bar.append(h('button', { class: [on && 'on', x.big && 'big', x.risk && 'risk'].filter(Boolean).join(' '), disabled: !!x.off, title: x.tool ? K.tip(x.l, 't:' + x.tool) : null, 'aria-pressed': x.tool ? String(on) : null, onclick: () => { emit('pop'); if (!x.tool) return x.run(); pickTool(x.tool); if (x.tool === 'cert') { if (app.tab.v.security.restricted) return emit('restricted'); toast('Drag a box where the signature should appear'); } } }, icon(x.ic), x.l, x.c && h('span', { class: 'dot', style: `background:${app.tools[x.tool]?.color || 'transparent'}` })));
   }
   bar.scrollLeft = keep;
 }
@@ -94,7 +95,7 @@ function pager() {
     i.addEventListener('change', () => { const n = parseInt(i.value, 10); if (n) V.goTo(n - 1); i.blur(); pager(); });
     i.addEventListener('focus', () => i.select());
     e.append(iconBtn('chevron-left', 'Previous page', () => V.goTo(app.tab.page - 1)), i, h('span'), iconBtn('chevron-right', 'Next page', () => V.goTo(app.tab.page + 1)), h('hr'), iconBtn('zoom-out', 'Zoom out', () => zoom(-1)),
-      h('button', { class: 'pct', title: 'Zoom', onclick: (x) => { const r = x.currentTarget.getBoundingClientRect(); popup(r.left - 60, r.top - 330, [{ icon: 'panels-top-left', label: 'Fit width', key: 'Ctrl 0', run: () => V.fitTo('width') }, { icon: 'maximize', label: 'Fit page', run: () => V.fitTo('page') }, null, ...[50, 75, 100, 150, 200, 400].map((p) => ({ icon: 'search', label: p + '%', run: () => V.setZoom((p / 100) * V.PT) }))]); } }), iconBtn('zoom-in', 'Zoom in', () => zoom(1)));
+      h('button', { class: 'pct', title: 'Zoom', onclick: (x) => { const r = x.currentTarget.getBoundingClientRect(); popup(r.left - 60, r.top - 330, [{ icon: 'panels-top-left', label: 'Fit width', key: K.label('fit'), run: () => V.fitTo('width') }, { icon: 'maximize', label: 'Fit page', run: () => V.fitTo('page') }, null, ...[50, 75, 100, 150, 200, 400].map((p) => ({ icon: 'search', label: p + '%', run: () => V.setZoom((p / 100) * V.PT) }))]); } }), iconBtn('zoom-in', 'Zoom in', () => zoom(1)));
   }
   const i = e.querySelector('input');
   if (document.activeElement !== i) i.value = t.page + 1;
@@ -110,9 +111,9 @@ const undo = async () => { await finishEdit(); if (app.tab) send({ op: 'undo' })
 function more(e) {
   const r = e.currentTarget.getBoundingClientRect(), d = !!app.tab;
   popup(r.right - 230, r.bottom + 6, [
-    { icon: 'folder-open', label: 'Open', key: 'Ctrl O', run: () => F.openDialog() }, { icon: 'file-plus', label: 'New blank document', run: D.blank }, { icon: 'combine', label: 'Combine files', run: D.combine }, null,
-    ...(d ? [{ icon: 'save', label: 'Save as', key: 'Ctrl Shift S', run: () => F.save(true) }, { icon: 'file-output', label: 'Export', run: () => D.exportAs() }, { icon: 'info', label: 'Document properties', run: D.properties }, null] : []),
-    { icon: 'user-round', label: 'Preferences', run: D.preferences }, { icon: 'keyboard', label: 'Keyboard shortcuts', key: 'F1', run: D.shortcuts }, { icon: 'info', label: 'About Quire', run: D.about }]);
+    { icon: 'folder-open', label: 'Open', key: K.label('open'), run: () => F.openDialog() }, { icon: 'file-plus', label: 'New blank document', run: D.blank }, { icon: 'combine', label: 'Combine files', run: D.combine }, null,
+    ...(d ? [{ icon: 'save', label: 'Save as', key: K.label('saveAs'), run: () => F.save(true) }, { icon: 'file-output', label: 'Export', run: () => D.exportAs() }, { icon: 'info', label: 'Document properties', run: D.properties }, null] : []),
+    { icon: 'user-round', label: 'Preferences', run: D.preferences }, { icon: 'keyboard', label: 'Keyboard shortcuts', key: K.label('keys'), run: K.editor }, { icon: 'info', label: 'About Quire', run: D.about }]);
 }
 
 // ---- Popover for selected text
@@ -154,30 +155,50 @@ on('area', async (a) => {
 });
 $('#homeBtn').onclick = () => (app.tab ? show(null) : app.tabs.length && show(app.tabs[app.tabs.length - 1]));
 
+// ---- Commands, reached by key, by the Mac menu bar or by a tooltip
+const near = (d) => { const n = app.tabs.length, i = app.tabs.indexOf(app.tab); if (n) show(app.tabs[(i + d + n) % n]); };
+const onPages = (k) => () => { if (app.mode !== 'pages' || !O.chosen.size) O.choose([app.tab.page]); return O.pageOp(k); };
+const RUN = {
+  open: () => F.openDialog(), blank: D.blank, combine: D.combine, keys: K.editor, prefs: D.preferences, about: D.about, next: () => near(1), prev: () => near(-1),
+  save: () => F.save(), saveAs: () => F.save(true), print: D.print, close: () => F.tryClose(app.tab), export: () => D.exportAs(), info: D.properties,
+  undo, redo, duplicate: () => T.copySel() && T.pasteSel(), find: async () => { if (app.mode === 'pages') await mode('view'); openPanel('search'); },
+  watermark: D.watermark, numbering: () => D.numbering(), picture: addImage,
+  pageDelete: onPages('delete'), pageRight: onPages('rotate'), pageLeft: onPages('rotateLeft'), pageCopy: onPages('duplicate'), pageBlank: D.insertBlank, extract: D.extract,
+  zoomIn: () => zoom(1), zoomOut: () => zoom(-1), fit: () => V.fitTo('width'), side: toggle,
+};
+const ANY = new Set(['open', 'blank', 'combine', 'keys', 'prefs', 'about', 'next', 'prev']); // work without a document
+const TYPING = new Set([...ANY, 'save', 'saveAs', 'print', 'close', 'find', 'zoomIn', 'zoomOut', 'fit']); // work while typing
+const HOME = { select: 'view', hand: 'view', content: 'edit', signature: 'sign', redact: 'protect' };
+function command(id) {
+  if (!app.tab && !ANY.has(id)) return;
+  const [k, v] = id.split(':');
+  if (k === 'm') return mode(v);
+  if (k !== 't') return Promise.resolve(RUN[id]()).catch(fail);
+  const here = MODES[app.mode][2]().some((x) => x && x.tool === v);
+  return setToolbar(here ? null : HOME[v] || 'comment', v);
+}
+// The Mac menu bar. Text fields keep their own undo.
+window.quireMenu = (id) => {
+  if (document.querySelector('dialog[open]')) return;
+  if ((id === 'undo' || id === 'redo') && T.typing(document.activeElement)) return document.execCommand(id);
+  command(id);
+};
+// Documents handed over while running.
+window.quireOpen = async () => { for (const p of (await api('start')).open || []) await F.openPath(p); };
+
 // ---- Keyboard
-const LETTER = { v: ['view', 'select'], h: ['comment', 'highlight'], u: ['comment', 'underline'], p: ['comment', 'pen'], b: ['comment', 'pencil'], e: ['comment', 'eraser'], t: ['comment', 'text'], n: ['comment', 'note'] };
+const copy = () => (app.tab.tsel ? (app.tab.v.security.restricted && !app.tab.v.security.copy ? toast('The author does not allow copying', true) : T.copyText()) : T.copySel());
 addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return;
-  const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), t = app.tab, ty = T.typing(e.target);
-  const go = (f) => { e.preventDefault(); f(); };
-  if (e.key === 'F1') return go(D.shortcuts);
-  if (c && k === 'o') return go(() => F.openDialog());
-  if (c && k === 'tab' && app.tabs.length) return go(() => { const n = app.tabs.length, i = app.tabs.indexOf(t); show(app.tabs[(i + (e.shiftKey ? n - 1 : 1)) % n]); });
+  const t = app.tab, ty = T.typing(e.target), go = (f) => { e.preventDefault(); f(); };
+  const id = K.match(e);
+  if (id && (t || ANY.has(id)) && (!ty || (TYPING.has(id) && (e.ctrlKey || e.metaKey || /^F\d/.test(e.key)))) && !(e.repeat && !id.startsWith('zoom'))) return go(() => command(id));
   if (!t) return;
-  if (c) {
-    if (k === 's') return go(() => F.save(e.shiftKey));
-    if (k === 'p') return go(D.print);
-    if (k === 'w') return go(() => F.tryClose(t));
-    if (k === 'f') return go(async () => { if (app.mode === 'pages') await mode('view'); openPanel('search'); });
-    if (k === '=' || k === '+') return go(() => zoom(1));
-    if (k === '-') return go(() => zoom(-1));
-    if (k === '0') return go(() => V.fitTo('width'));
+  if (e.ctrlKey || e.metaKey) {
     if (ty) return;
-    if (k === 'z') return go(e.shiftKey ? redo : undo);
-    if (k === 'y') return go(redo);
-    if (k === 'd') return go(() => T.copySel() && T.pasteSel());
-    if (k === 'a') { if (app.mode === 'pages') return go(() => O.choose(t.v.pages.map((_, i) => i))); return go(async () => { const n = t.v.pages.length - 1; const { pageText } = await import('./app.js'); const x = await pageText(n); if (app.tool === 'select') { t.tsel = { a: [0, 0], b: [n, Math.max(0, x.chars.length - 1)] }; V.reoverlay(); } }); }
-    if (k === 'c' && (t.tsel || app.sel.length)) return go(() => (t.tsel ? (t.v.security.restricted && !t.v.security.copy ? toast('The author does not allow copying', true) : T.copyText()) : T.copySel()));
+    const k = e.key.toLowerCase();
+    if (k === 'a') { if (app.mode === 'pages') return go(() => O.choose(t.v.pages.map((_, i) => i))); return go(async () => { const n = t.v.pages.length - 1; const x = await pageText(n); if (app.tool === 'select') { t.tsel = { a: [0, 0], b: [n, Math.max(0, x.chars.length - 1)] }; V.reoverlay(); } }); }
+    if (k === 'c' && (t.tsel || app.sel.length)) return go(copy);
     if (k === 'x' && app.sel.length) return go(() => { T.copySel(); T.deleteSel(); });
     return;
   }
@@ -197,8 +218,8 @@ addEventListener('keydown', (e) => {
   if (e.key === 'PageDown' || e.key === 'PageUp') return go(() => (cv.scrollTop += (e.key === 'PageDown' ? 0.9 : -0.9) * cv.clientHeight));
   if (e.key === 'Home') return go(() => V.goTo(0));
   if (e.key === 'End') return go(() => V.goTo(t.v.pages.length - 1));
-  if (LETTER[k] && !e.repeat) return go(() => setToolbar(k === 'v' ? (app.mode === 'edit' ? 'edit' : app.mode) : 'comment', LETTER[k][1]));
 });
+document.addEventListener('copy', (e) => { if (app.tab && !T.typing(e.target) && (app.tab.tsel || app.sel.length)) { e.preventDefault(); copy(); } });
 addEventListener('paste', async (e) => {
   if (T.typing(e.target) || !app.tab) return;
   const f = [...(e.clipboardData?.files || [])].find((x) => /^image\/(png|jpeg)$/.test(x.type));
@@ -214,7 +235,7 @@ addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', async (e) => {
   e.preventDefault(); over = 0; document.body.classList.remove('drop');
   const uris = (e.dataTransfer.getData('text/uri-list') || '').split(/\r?\n/).filter((u) => /^file:\/\/.*\.pdf$/i.test(u));
-  if (uris.length) { for (const u of uris) await F.openPath(decodeURIComponent(new URL(u).pathname)); return; }
+  if (uris.length) { for (const u of uris) await F.openPath(decodeURIComponent(new URL(u).pathname).replace(/^\/([A-Za-z]:)/, '$1')); return; }
   for (const f of [...e.dataTransfer.files]) await F.openFile(f);
 });
 

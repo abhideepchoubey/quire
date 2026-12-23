@@ -1,4 +1,5 @@
 // What the pointer does on a page, for every tool.
+import { show, label } from './keys.js';
 import { $, h, s, uid, clamp, fail, popup, toast, api, upload } from './util.js';
 import { app, emit, put, remove, select, annot, send, pickTool, finishEdit, pageText, pageObjs, pageLinks } from './app.js';
 import { evPt, pageAt, nearestPage, pageEl, paint, overlay, reoverlay, rectsOn, selRange, selectedText, goTo } from './view.js';
@@ -519,14 +520,14 @@ canvas.addEventListener('contextmenu', (e) => {
     return popup(e.clientX, e.clientY, [
       a.type === 'text' && { icon: 'pencil-line', label: 'Edit text', run: () => editText(annot(a.id)) },
       a.type === 'link' && { icon: 'link', label: 'Open link', run: () => follow(a.uri, a.target ?? -1) },
-      { icon: 'copy', label: 'Copy', key: 'Ctrl C', run: copySel },
-      { icon: 'files', label: 'Duplicate', key: 'Ctrl D', run: () => { copySel(); pasteSel(); } }, null,
-      { icon: 'trash-2', label: 'Delete', key: 'Del', run: deleteSel }].filter((x) => x !== false));
+      { icon: 'copy', label: 'Copy', key: show('mod+c'), run: copySel },
+      { icon: 'files', label: 'Duplicate', key: label('duplicate'), run: () => { copySel(); pasteSel(); } }, null,
+      { icon: 'trash-2', label: 'Delete', key: show('delete'), run: deleteSel }].filter((x) => x !== false));
   }
   popup(e.clientX, e.clientY, [
-    T && { icon: 'copy', label: 'Copy text', key: 'Ctrl C', run: () => copyText() },
+    T && { icon: 'copy', label: 'Copy text', key: show('mod+c'), run: () => copyText() },
     T && { icon: 'highlighter', label: 'Highlight', run: () => markSelection('highlight') }, T && null,
-    { icon: 'copy', label: 'Paste', key: 'Ctrl V', off: !clip.length, run: pasteSel },
+    { icon: 'copy', label: 'Paste', key: show('mod+v'), off: !clip.length, run: pasteSel },
     { icon: 'rotate-cw', label: 'Rotate this page', run: () => send({ op: 'rotate', pages: [pageAt(e.target)?.i ?? app.tab.page], deg: 90, label: 'Rotate page' }) },
     { icon: 'bookmark', label: 'Bookmark this page', run: () => emit('bookmark') },
   ].filter((x) => x !== undefined && x !== false && !(x === null && !T)));

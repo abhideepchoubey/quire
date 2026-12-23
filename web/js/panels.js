@@ -4,6 +4,8 @@ import { app, on, emit, send, select, remove, savePrefs, assetURL, pickTool, put
 import { goTo } from './view.js';
 import { draw, NAMES } from './annots.js';
 import { userMatrix, bounds } from './geom.js';
+import { pageOp } from './organize.js';
+import { show } from './keys.js';
 
 
 const side = $('#side');
@@ -51,7 +53,21 @@ function pages() {
   const all = t.v.pages.map((_, i) => make(i));
   list.append(...all);
   seen = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; seen.unobserve(e.target); e.target.firstChild.replaceWith(thumb(+e.target.dataset.page, 132)); }), { root: list, rootMargin: '400px' });
-  all.forEach((e) => seen.observe(e));
+  const menu = (e) => {
+    const b = e.target.closest('.thumb');
+    if (!b) return;
+    e.preventDefault();
+    const i = +b.dataset.page;
+    popup(e.clientX, e.clientY, [{ icon: 'rotate-cw', label: 'Rotate right', run: () => pageOp('rotate', [i]) }, { icon: 'rotate-ccw', label: 'Rotate left', run: () => pageOp('rotateLeft', [i]) }, { icon: 'copy', label: 'Duplicate', run: () => pageOp('duplicate', [i]) }, null,
+      { icon: 'trash-2', label: `Delete page ${i + 1}`, key: show('delete'), off: t.v.pages.length < 2, run: () => pageOp('delete', [i]) }]);
+  };
+  const bin = (e) => { const x = e.target.closest('.bin'); if (x) { e.stopPropagation(); pageOp('delete', [+x.parentNode.dataset.page]); } };
+  all.forEach((e) => {
+    seen.observe(e);
+    e.addEventListener('contextmenu', menu);
+    e.addEventListener('keydown', (k) => { if (k.key === 'Delete' || k.key === 'Backspace') { k.preventDefault(); k.stopPropagation(); pageOp('delete', [+e.dataset.page]); } });
+    if (t.v.pages.length > 1) { const x = h('span', { class: 'bin', title: 'Delete this page' }, icon('trash-2')); e.append(x); x.addEventListener('click', bin); }
+  });
   all[t.page]?.scrollIntoView({ block: 'nearest' });
 }
 on('page', () => {

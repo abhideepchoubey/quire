@@ -1,7 +1,8 @@
 // Dialogs for whole-document actions.
 import { h, icon, iconBtn, api, dialog, field, check, options, select, toast, fail, busy, plural, parsePages, stem, dirOf, blobFromPath, confirmBox, uid } from './util.js';
 import { app, send, put, savePrefs, adopt, addTab, emit, finishEdit } from './app.js';
-import { pickOpen, pickSave } from './files.js';
+import { pickOpen, pickSave, nice } from './files.js';
+import { MAC, WIN } from './keys.js';
 import { picked, active } from './organize.js';
 import { rectDisp } from './geom.js';
 
@@ -226,7 +227,7 @@ const LANG = { eng: 'English', deu: 'German', fra: 'French', spa: 'Spanish', ita
 export async function ocr() {
   if (!need()) return;
   const r = await api('ocr').catch(() => ({}));
-  if (!r.installed) return dialog('Text recognition needs Tesseract', 'It is a free program from your distribution. Install it with one of these commands, then try again. Extra languages come as separate packages.', () => ({ body: [['Debian, Ubuntu, Mint', 'sudo apt install tesseract-ocr'], ['Fedora', 'sudo dnf install tesseract'], ['Arch', 'sudo pacman -S tesseract tesseract-data-eng']].map(([l, c]) => { const i = text(c); i.readOnly = true; i.style.fontFamily = 'QMono'; return field(l, i); }), actions: [{ label: 'Close', kind: 'pri', run: () => true }] }));
+  if (!r.installed) return dialog('Text recognition needs Tesseract', 'It is a free program. Install it with ' + (MAC || WIN ? 'this command' : 'one of these commands') + ', then start Quire again.', () => ({ body: (MAC ? [['With Homebrew', 'brew install tesseract'], ['More languages', 'brew install tesseract-lang']] : WIN ? [['In Terminal', 'winget install UB-Mannheim.TesseractOCR']] : [['Debian, Ubuntu, Mint', 'sudo apt install tesseract-ocr'], ['Fedora', 'sudo dnf install tesseract'], ['Arch', 'sudo pacman -S tesseract tesseract-data-eng']]).map(([l, c]) => { const i = text(c); i.readOnly = true; i.style.fontFamily = 'QMono'; return field(l, i); }), actions: [{ label: 'Close', kind: 'pri', run: () => true }] }));
   const langs = (r.languages || []).filter((l) => l !== 'osd'), lg = select(langs.map((l) => [l, LANG[l] || l]), app.prefs.ocrLang && langs.includes(app.prefs.ocrLang) ? app.prefs.ocrLang : langs.includes('eng') ? 'eng' : langs[0]), ps = pagesField();
   await dialog('Recognise text in scans', 'Adds an invisible text layer, so you can search, select and highlight. The look of the page does not change.', () => ({ body: [field('Language of the document', lg), ps], actions: [cancel, { label: 'Recognise', kind: 'pri', run: () => { savePrefs({ ocrLang: lg.value }); return op({ op: 'ocr', pages: ps.get(), lang: lg.value, label: 'Recognise text' }, 'Recognising text'); } }] }));
 }
@@ -243,7 +244,7 @@ export async function properties() {
   const f = { title: text(i.title), author: text(i.author), subject: text(i.subject), keywords: text(i.keywords) }, p = t.v.pages[t.page], mm = (v) => Math.round((v * 25.4) / 72);
   const ro = t.v.security.restricted;
   if (ro) Object.values(f).forEach((x) => (x.disabled = true));
-  await dialog('Document properties', t.v.path || 'Not saved yet', () => ({ body: [field('Title', f.title), field('Author', f.author), field('Subject', f.subject), field('Keywords', f.keywords), h('p', { style: 'color:var(--dim);font-size:13px' }, [plural(count(), 'page'), `${mm(p.w)} × ${mm(p.h)} mm`, mb(t.v.size), i.version && `PDF ${i.version}`, i.producer && `made with ${i.producer}`].filter(Boolean).join(', '))],
+  await dialog('Document properties', nice(t.v.path) || 'Not saved yet', () => ({ body: [field('Title', f.title), field('Author', f.author), field('Subject', f.subject), field('Keywords', f.keywords), h('p', { style: 'color:var(--dim);font-size:13px' }, [plural(count(), 'page'), `${mm(p.w)} × ${mm(p.h)} mm`, mb(t.v.size), i.version && `PDF ${i.version}`, i.producer && `made with ${i.producer}`].filter(Boolean).join(', '))],
     actions: ro ? [{ label: 'Close' }] : [cancel, { label: 'Save', kind: 'pri', run: () => op({ op: 'info', label: 'Properties', info: { title: f.title.value, author: f.author.value, subject: f.subject.value, keywords: f.keywords.value } }) }] }));
 }
 export async function print() {
@@ -265,6 +266,4 @@ export async function preferences() {
   const a = text(app.prefs.author || ''), th = options('th', [['auto', 'Same as the system'], ['light', 'Light'], ['dark', 'Dark']], app.prefs.theme || 'auto', (v) => { savePrefs({ theme: v }); emit('theme'); });
   await dialog('Preferences', null, () => ({ body: [field('Your name', a, 'Shown on the comments you write.'), h('div', { class: 'f' }, h('label', {}, 'Appearance'), th)], actions: [{ label: 'Done', kind: 'pri', run: () => { savePrefs({ author: a.value.trim() }); return true; } }] }));
 }
-const KEYS = [['Open', 'Ctrl O'], ['Save', 'Ctrl S'], ['Save as', 'Ctrl Shift S'], ['Print', 'Ctrl P'], ['Find', 'Ctrl F'], ['Undo', 'Ctrl Z'], ['Redo', 'Ctrl Shift Z'], ['Close document', 'Ctrl W'], ['Next document', 'Ctrl Tab'], ['Zoom', 'Ctrl + and −'], ['Fit width', 'Ctrl 0'], ['Select', 'V'], ['Move the page', 'Space'], ['Highlight', 'H'], ['Underline', 'U'], ['Pen', 'P'], ['Pencil', 'B'], ['Eraser', 'E'], ['Text box', 'T'], ['Note', 'N'], ['Duplicate', 'Ctrl D'], ['Delete', 'Del'], ['Nudge', 'Arrow keys'], ['Back to Select', 'Esc']];
-export const shortcuts = () => dialog('Keyboard shortcuts', null, () => ({ body: h('div', { class: 'keys' }, KEYS.map(([l, k]) => h('div', {}, l, h('kbd', {}, k)))), actions: [{ label: 'Close', kind: 'pri', run: () => true }] }), true);
-export const about = () => dialog('Quire ' + app.start.version, 'A PDF editor for Linux. Your documents never leave this computer.', () => ({ body: h('p', { style: 'font-size:13.5px;color:var(--dim)' }, 'Built with PDFium, pdfcpu, pdfsign, wazero, the Liberation fonts, Hanken Grotesk and Lucide icons.'), actions: [{ label: 'Close', kind: 'pri', run: () => true }] }));
+export const about = () => dialog('Quire ' + app.start.version, 'A PDF editor for Mac, Windows and Linux. Your documents never leave this computer.', () => ({ body: h('p', { style: 'font-size:13.5px;color:var(--dim)' }, 'Built with PDFium, pdfcpu, pdfsign, wazero, the Liberation fonts, Hanken Grotesk and Lucide icons.'), actions: [{ label: 'Close', kind: 'pri', run: () => true }] }));

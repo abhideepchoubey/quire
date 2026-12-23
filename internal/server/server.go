@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -25,6 +24,7 @@ import (
 	"quire/internal/font"
 	"quire/internal/ocr"
 	"quire/internal/sign"
+	"quire/internal/window"
 )
 
 // Dirs are the places the app keeps its data.
@@ -64,6 +64,13 @@ type Server struct {
 func New(eng *engine.Engine, dirs Dirs, web fs.FS, open []string) *Server {
 	return &Server{eng: eng, ids: sign.Store{Dir: filepath.Join(dirs.Data, "identities")}, dirs: dirs, web: web,
 		docs: map[string]*doc{}, blobs: map[string][]byte{}, ticket: newID() + newID(), token: newID() + newID(), startup: open}
+}
+
+// Queue adds files for the page to open when it next asks.
+func (s *Server) Queue(files []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.startup = append(s.startup, files...)
 }
 
 // Listen starts serving on a random loopback port and returns the login URL.
@@ -128,6 +135,9 @@ func (s *Server) routes() http.Handler {
 	api("GET /api/start", func(r *http.Request) (any, error) {
 		s.mu.Lock()
 		open := s.startup
+		for i := range open {
+			open[i] = filepath.ToSlash(open[i])
+		}
 		s.startup = nil
 		ids := []string{}
 		for id := range s.docs {
@@ -136,7 +146,7 @@ func (s *Server) routes() http.Handler {
 		s.mu.Unlock()
 		sort.Strings(ids)
 		home, _ := os.UserHomeDir()
-		return map[string]any{"open": open, "docs": ids, "home": home, "version": s.Version, "prefs": s.prefs(), "recovery": s.recoverable(),
+		return map[string]any{"open": open, "docs": ids, "home": filepath.ToSlash(home), "version": s.Version, "prefs": s.prefs(), "recovery": s.recoverable(),
 			"nativeDialogs": s.Host.OpenDialog != nil, "canQuit": s.Host.Quit != nil}, nil
 	})
 	m.HandleFunc("GET /api/events", s.events)
@@ -170,7 +180,7 @@ func (s *Server) routes() http.Handler {
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "mailto") {
 			return nil, errors.New("only web and mail links can be opened")
 		}
-		return nil, exec.Command("xdg-open", u.String()).Start()
+		return nil, window.Open(u.String())
 	})
 	api("POST /api/blob", func(r *http.Request) (any, error) {
 		var b []byte
@@ -611,12 +621,15 @@ func (s *Server) dialog(r *http.Request) (any, error) {
 			return map[string]any{"unsupported": true}, nil
 		}
 		p, err := s.Host.SaveDialog(q.Title, q.Name)
-		return map[string]any{"path": p}, err
+		return map[string]any{"path": filepath.ToSlash(p)}, err
 	}
 	if s.Host.OpenDialog == nil {
 		return map[string]any{"unsupported": true}, nil
 	}
 	p, err := s.Host.OpenDialog(q.Title, q.Images, q.Multiple)
+	for i := range p {
+		p[i] = filepath.ToSlash(p[i])
+	}
 	return map[string]any{"paths": p}, err
 }
 
@@ -654,7 +667,7 @@ func listDir(dir string, images bool) (any, error) {
 		if !st.IsDir() && ext != ".pdf" && !(images && (ext == ".png" || ext == ".jpg" || ext == ".jpeg")) && !(ext == ".p12" || ext == ".pfx") {
 			continue
 		}
-		out = append(out, entry{e.Name(), p, st.IsDir(), st.Size(), st.ModTime()})
+		out = append(out, entry{e.Name(), filepath.ToSlash(p), st.IsDir(), st.Size(), st.ModTime()})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Dir != out[j].Dir {
@@ -662,5 +675,5 @@ func listDir(dir string, images bool) (any, error) {
 		}
 		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
 	})
-	return map[string]any{"dir": dir, "parent": filepath.Dir(dir), "entries": out}, nil
+	return map[string]any{"dir": filepath.ToSlash(dir), "parent": filepath.ToSlash(filepath.Dir(dir)), "entries": out}, nil
 }

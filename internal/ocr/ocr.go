@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -14,11 +15,21 @@ import (
 )
 
 // ErrMissing explains how to get OCR working.
-var ErrMissing = errors.New("text recognition needs Tesseract: install the “tesseract-ocr” package (called “tesseract” on Fedora and Arch), then try again")
+var ErrMissing = errors.New(missing())
+
+func missing() string {
+	switch runtime.GOOS {
+	case "windows":
+		return "text recognition needs Tesseract: install it with “winget install UB-Mannheim.TesseractOCR”, then start Quire again"
+	case "darwin":
+		return "text recognition needs Tesseract: install it with Homebrew (“brew install tesseract”), then try again"
+	}
+	return "text recognition needs Tesseract: install the “tesseract-ocr” package (called “tesseract” on Fedora and Arch), then try again"
+}
 
 // Languages lists installed language packs; nil when Tesseract is missing.
 func Languages() []string {
-	b, err := exec.Command("tesseract", "--list-langs").Output()
+	b, err := quiet(exec.Command("tesseract", "--list-langs")).Output()
 	if err != nil {
 		return nil
 	}
@@ -46,7 +57,7 @@ func Read(ctx context.Context, png []byte, lang string, scale float64) ([]engine
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
-	c := exec.CommandContext(ctx, "tesseract", "stdin", "stdout", "-l", lang, "--dpi", "300", "tsv")
+	c := quiet(exec.CommandContext(ctx, "tesseract", "stdin", "stdout", "-l", lang, "--dpi", "300", "tsv"))
 	c.Stdin = bytes.NewReader(png)
 	var errb bytes.Buffer
 	c.Stderr = &errb

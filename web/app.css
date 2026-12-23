@@ -297,8 +297,6 @@ dialog .err{color:var(--danger);font-size:13.5px;margin-right:auto}
 .fl .row .ic{margin:0}
 .fl .row small{margin-left:auto;white-space:nowrap}
 .order .row{border:1px solid var(--line);margin-bottom:6px;cursor:default;align-items:center}
-.keys{columns:2;gap:28px}
-.keys div{display:flex;justify-content:space-between;padding:4px 0;break-inside:avoid}
 
 /* home */
 #home{display:none;flex:1;overflow:auto;background:var(--chrome)}
@@ -314,7 +312,7 @@ body.athome #topActions .doc{display:none}
 .hero p{color:var(--dim);margin-top:10px;font-size:15.5px}
 .hero .cta{display:flex;gap:10px}
 .hero .btn{height:44px;padding:0 20px;font-size:15px}
-.tasks{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:40px}
+.tasks{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:40px}
 .tasks button{background:var(--panel);padding:16px 18px;text-align:left;display:flex;gap:13px;align-items:flex-start}
 .tasks button:hover{background:var(--soft)}
 .tasks .ic{color:var(--accent);width:21px;height:21px;margin-top:1px}
@@ -340,4 +338,21 @@ body.athome #topActions .doc{display:none}
 #busy i{width:15px;height:15px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--accent);animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:2s!important;transition:none!important}}
-@media (max-width:900px){#side{position:absolute;inset:0 auto 0 0;z-index:6;box-shadow:var(--shadow)}.hero{grid-template-columns:1fr}.tasks{grid-template-columns:1fr 1fr}.keys{columns:1}}
+@media (max-width:900px){#side{position:absolute;inset:0 auto 0 0;z-index:6;box-shadow:var(--shadow)}.hero{grid-template-columns:1fr}.tasks{grid-template-columns:1fr 1fr}.keymap{columns:1!important}}
+
+.keymap{columns:2;column-gap:34px}
+.keymap section{break-inside:avoid;margin-bottom:20px}
+.keymap h3{margin:0 0 4px;font-size:14px;font-weight:680}
+.keymap div{display:flex;align-items:center;gap:6px;min-height:34px}
+.keymap div>span{flex:1}
+.keymap div>button:not(.key){width:28px;height:28px;color:var(--dim)}
+.keymap .key,.keymap kbd{min-width:44px;padding:4px 9px;border:1px solid var(--line);border-radius:7px;background:var(--soft);font:inherit;font-size:13px;text-align:center;white-space:nowrap}
+.keymap kbd{background:none;border-color:transparent;color:var(--dim)}
+.keymap .key:hover{border-color:var(--accent)}
+.keymap .none{background:none;color:var(--dim);border-style:dashed}
+.keymap .wait{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.thumb{position:relative}
+.thumb .bin{position:absolute;top:6px;right:6px;width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:#fff;color:#b3261e;box-shadow:0 1px 5px #0004;opacity:0}
+.thumb:hover .bin,.thumb:focus-visible .bin{opacity:1}
+.thumb .bin:hover{background:#b3261e;color:#fff}
+.thumb .bin .ic{width:16px;height:16px}
