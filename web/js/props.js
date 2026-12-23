@@ -1,5 +1,5 @@
 // The floating card with settings for the active tool or the selection.
-import { $, h, icon, iconBtn, select as pick, fail, upload, settled } from './util.js';
+import { $, h, s, icon, iconBtn, select as pick, fail, upload, settled } from './util.js';
 import { app, on, emit, annot, put, setTool, send, savePrefs } from './app.js';
 import { NAMES } from './annots.js';
 import { STAMPS, refit, rasterise, isWrapped, editText, deleteSel, copySel, pasteSel, follow, placeImage } from './tools.js';
@@ -91,6 +91,13 @@ function body(type, v, set) {
   return [];
 }
 
+// A stroke in the colour, thickness and opacity that will be used.
+function sample(type, v) {
+  const line = type === 'line' || type === 'arrow' || type === 'rect' || type === 'ellipse';
+  if (!line && !['pen', 'pencil', 'marker'].includes(type)) return null;
+  return s('svg', { class: 'stroke', viewBox: '0 0 252 54', 'aria-hidden': 'true' }, s('path', { d: line ? 'M24 27H228' : 'M24 34C52 6 74 6 88 27s32 20 50 0 34-19 48 0 26 12 42-5', fill: 'none', stroke: v.color, 'stroke-width': v.width * 1.3, 'stroke-opacity': v.opacity || 1, 'stroke-linecap': 'round', 'stroke-dasharray': v.dash ? `${v.width * 4} ${v.width * 3.4}` : null }));
+}
+
 const HINT = {
   highlight: 'Drag across text. On scans, drag a box.', underline: 'Drag across the text to underline.', strike: 'Drag across the text to cross out.', squiggly: 'Drag across the text to mark.',
   pen: 'Draw on the page. Hold Shift for a straight line.', pencil: 'Sketch on the page. Lines swell and taper like graphite.', marker: 'Draw freely over anything.',
@@ -116,7 +123,7 @@ const render = settled(() => {
   if (T === 'signature') return sigCard();
   if (!app.tools[T]) return;
   const name = T === 'arrow' ? 'Arrow' : NAMES[T][0];
-  card.append(h('h3', {}, name), h('p', { class: 'prop', style: 'color:var(--dim);font-size:13px' }, HINT[T]), ...body(T, app.tools[T], (p) => setTool(T, p)).filter(Boolean));
+  card.append(h('h3', {}, name), h('p', { class: 'prop', style: 'color:var(--dim);font-size:13px' }, HINT[T]), sample(T, app.tools[T]) || '', ...body(T, app.tools[T], (p) => setTool(T, p)).filter(Boolean));
 });
 
 function objCard() {
