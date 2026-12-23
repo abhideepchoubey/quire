@@ -24,6 +24,9 @@ foreach ($i in 1..60) { # a recent file proves the page ran in the window
 }
 Start-Sleep 5
 Shot 'windows'
+$m = New-Object IO.MemoryStream # a small copy in the log, for a quick look
+[Drawing.Image]::FromFile("$PWD\windows.png").Save($m, [Drawing.Imaging.ImageFormat]::Jpeg)
+"PICTURE $([Convert]::ToBase64String($m.ToArray()))"
 $p.Refresh()
 "window: '$($p.MainWindowTitle)' exited: $($p.HasExited)"
 if (-not $ok) { throw 'the document did not open' }

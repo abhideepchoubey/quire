@@ -25,6 +25,8 @@ wait_for form.pdf
 [ "$(pgrep -x quire | wc -l)" -eq 1 ]
 sleep 4
 screencapture -x mac.png || :
+# A small copy in the log, for a quick look.
+if sips -Z 1200 -s format jpeg -s formatOptions 60 mac.png --out small.jpg >/dev/null 2>&1; then echo "PICTURE $(base64 <small.jpg | tr -d "\n")"; fi
 osascript -e 'quit app "Quire"' || :
 for _ in $(seq 20); do pgrep -x quire >/dev/null || break; sleep 1; done
 if pgrep -x quire; then echo "did not quit"; screencapture -x failed.png; exit 1; fi

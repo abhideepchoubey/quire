@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -148,7 +149,7 @@ func TestEditSaveUndo(t *testing.T) {
 	if len(as) != 1 || as[0].(m)["note"] != "look" || v["dirty"] != false {
 		t.Error("markup lost in the saved file", as)
 	}
-	if st, _ := os.Stat(path); st.Mode().Perm() != 0o640 {
+	if st, _ := os.Stat(path); runtime.GOOS != "windows" && st.Mode().Perm() != 0o640 {
 		t.Error("file mode changed to", st.Mode())
 	}
 	id = v["id"].(string)

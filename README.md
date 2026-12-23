@@ -1,26 +1,38 @@
 # Quire
 
-A PDF editor for Linux. Mark up, sign, fill in, edit, lock and convert PDFs. Documents never leave your computer.
+A PDF editor for Mac, Windows and Linux. Mark up, sign, fill in, edit, lock and convert PDFs. Documents never leave your computer.
 
 ![Quire with a marked-up contract](packaging/screenshot.png)
 
 ## Install
 
+**Mac** (macOS 13 or later, Apple silicon and Intel) and **Linux** (64-bit Intel/AMD or ARM, glibc based):
+
 ```bash
 curl -fsSL https://github.com/abhideepchoubey/quire/releases/latest/download/install.sh | sh
 ```
 
-No root needed: it installs to `~/.local` and adds Quire to your applications menu. It needs a 64-bit Intel/AMD or ARM computer and a glibc based distribution (Ubuntu, Debian, Fedora, Arch, openSUSE and most others).
+**Windows** 10 or 11, in PowerShell:
 
-Optional system packages:
+```powershell
+irm https://github.com/abhideepchoubey/quire/releases/latest/download/install.ps1 | iex
+```
+
+Or download [Quire.dmg](https://github.com/abhideepchoubey/quire/releases/latest/download/Quire.dmg) or [Quire-Setup.exe](https://github.com/abhideepchoubey/quire/releases/latest/download/Quire-Setup.exe). Quire is not signed with a paid Apple or Microsoft certificate, so the first time the system warns you:
+
+- Mac: close the message, then choose Open Anyway in System Settings, Privacy & Security.
+- Windows: choose More info, then Run anyway.
+
+Nothing needs an administrator. On Linux, these packages add more:
 
 | For | Debian, Ubuntu | Without it |
 | --- | --- | --- |
 | Native window | `libwebkit2gtk-4.1-0` (usually present) | Opens in a browser window |
-| Text recognition | `tesseract-ocr` | Scans stay pictures |
 | Printing | `cups-client` | No printing |
 
-Uninstall:
+Text recognition uses Tesseract on every system: `brew install tesseract`, `winget install UB-Mannheim.TesseractOCR` or `sudo apt install tesseract-ocr`.
+
+Uninstall on Mac and Linux with the command below, and on Windows from Settings, Apps.
 
 ```bash
 curl -fsSL https://github.com/abhideepchoubey/quire/releases/latest/download/install.sh | sh -s -- --uninstall
@@ -34,6 +46,7 @@ curl -fsSL https://github.com/abhideepchoubey/quire/releases/latest/download/ins
 - **Forms**: fill in, or add text fields, checkboxes and dropdowns
 - **Sign**: drawn, typed or scanned signatures, and certificate signatures with your own or an imported digital ID (.p12, .pfx)
 - **Protect**: AES-256 passwords and permissions, unlocking, true redaction, removal of hidden information
+- **Shortcuts**: a key for every tool and command, which you can change (press F1)
 - **Convert**: export to Word, PNG, JPEG or text, recognise text in scans, shrink, flatten
 
 ## Limits
@@ -56,9 +69,9 @@ go test ./...
 ```
 
 ```bash
-packaging/build.sh v1.0.0 abhideepchoubey/quire
+packaging/build.sh v1.0.0
 ```
 
-Pushing a tag such as `v1.0.0` to GitHub builds and publishes a release, including the install script.
+The Mac packages come from `packaging/mac/build.sh`, which runs on a Mac. Publishing a release on GitHub with a tag such as `v1.0.0` builds, tries out and attaches the packages for all three systems.
 
 MIT licensed. See `THIRD_PARTY_LICENSES` for the components inside.
