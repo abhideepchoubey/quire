@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quire</title>
+<link rel="icon" href="img/quire.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top">
+  <button id="homeBtn" title="Home"><img src="img/quire.svg" alt="Quire home"></button>
+  <div id="tabs" role="tablist"></div>
+  <div id="topActions"></div>
+</header>
+<main id="work">
+  <nav id="rail" aria-label="Tasks"></nav>
+  <section id="stage">
+    <div id="toolbar" role="toolbar" aria-label="Tools"></div>
+    <div id="banner"></div>
+    <div id="body">
+      <aside id="side"></aside>
+      <div id="canvas" tabindex="0"><div id="pages"></div></div>
+      <div id="organize"></div>
+      <div id="props"></div>
+      <div id="pager"></div>
+    </div>
+  </section>
+</main>
+<section id="home"></section>
+<div id="busy" role="status"><i></i><span></span></div>
+<div id="toasts" aria-live="polite"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
