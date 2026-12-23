@@ -35,6 +35,7 @@ type Host struct {
 	OpenDialog func(title string, images, multiple bool) ([]string, error)
 	SaveDialog func(title, name string) (string, error)
 	Quit       func()
+	FullScreen func(on bool)
 }
 
 // Server holds open documents.
@@ -149,7 +150,7 @@ func (s *Server) routes() http.Handler {
 		sort.Strings(ids)
 		home, _ := os.UserHomeDir()
 		return map[string]any{"open": open, "docs": ids, "home": filepath.ToSlash(home), "version": s.Version, "prefs": s.prefs(), "recovery": s.recoverable(),
-			"nativeDialogs": s.Host.OpenDialog != nil, "canQuit": s.Host.Quit != nil}, nil
+			"nativeDialogs": s.Host.OpenDialog != nil, "canQuit": s.Host.Quit != nil, "fullScreen": s.Host.FullScreen != nil}, nil
 	})
 	m.HandleFunc("GET /api/events", s.events)
 	api("PUT /api/prefs", func(r *http.Request) (any, error) {
@@ -171,6 +172,16 @@ func (s *Server) routes() http.Handler {
 		if s.Host.Quit != nil {
 			s.Close()
 			s.Host.Quit()
+		}
+		return nil, nil
+	})
+	api("POST /api/fullscreen", func(r *http.Request) (any, error) {
+		var q struct{ On bool }
+		if err := body(r, &q); err != nil {
+			return nil, err
+		}
+		if s.Host.FullScreen != nil {
+			s.Host.FullScreen(q.On)
 		}
 		return nil, nil
 	})

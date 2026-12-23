@@ -43,6 +43,7 @@ curl -fsSL https://github.com/abhideepchoubey/quire-website/releases/latest/down
 ## What it does
 
 - **Comment**: highlight, underline, strike through, squiggle, pen, pencil, marker, eraser, text, notes, stamps, shapes, arrows
+- **Present**: show pages full screen with F11
 - **Edit**: change text and pictures on the page, add text, pictures and links, crop, watermark, page and Bates numbers
 - **Pages**: reorder, rotate, insert, duplicate, delete, extract, split, combine
 - **Forms**: fill in, or add text fields, checkboxes and dropdowns

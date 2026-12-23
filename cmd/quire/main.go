@@ -96,7 +96,7 @@ func main() {
 	if !*browser {
 		w, err := window.New("Quire", 1360, 880, filepath.Join(dirs.Cache, "webview"))
 		if err == nil {
-			s.Host = server.Host{OpenDialog: w.OpenDialog, SaveDialog: w.SaveDialog, Quit: w.Quit}
+			s.Host = server.Host{OpenDialog: w.OpenDialog, SaveDialog: w.SaveDialog, Quit: w.Quit, FullScreen: w.FullScreen}
 			w.OnFiles = s.Queue
 			url, err := s.Listen()
 			if err != nil {

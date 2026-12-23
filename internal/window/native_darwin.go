@@ -14,6 +14,7 @@ type Native struct {
 	app, win, view, del objc.ID
 	tasks               chan func()
 	quitting            bool
+	full, moving, was   bool // full screen wanted by the page; a change under way; full before presenting
 	// OnFiles receives documents opened from Finder or dropped on the Dock.
 	OnFiles func([]string)
 }
@@ -48,7 +49,7 @@ const (
 )
 
 // Commands the menus pass on to the page, by tag.
-var commands = []string{"about", "prefs", "open", "blank", "combine", "save", "saveAs", "print", "close", "undo", "redo", "find", "zoomIn", "zoomOut", "fit", "keys"}
+var commands = []string{"about", "prefs", "open", "blank", "combine", "save", "saveAs", "print", "close", "undo", "redo", "find", "zoomIn", "zoomOut", "fit", "keys", "present"}
 
 // New prepares a window. It must be called from the main goroutine, which has
 // to be locked to its thread.
@@ -97,6 +98,23 @@ func New(title string, w, h int, _ string) (*Native, error) {
 				n.eval("window.quireOpen && window.quireOpen()")
 			}
 			app.Send(sel("replyToOpenOrPrint:"), uint(0))
+		}},
+		// Going in and out is animated and ignores orders meanwhile, so they
+		// are looked at again when it ends.
+		{Cmd: sel("windowDidEnterFullScreen:"), Fn: func(objc.ID, objc.SEL, objc.ID) {
+			if n.moving {
+				n.moving = false
+				n.settle()
+			}
+		}},
+		{Cmd: sel("windowDidExitFullScreen:"), Fn: func(objc.ID, objc.SEL, objc.ID) {
+			if n.moving {
+				n.moving = false
+				n.settle()
+			} else if n.full {
+				n.full = false
+				n.eval("window.quireWindowed && window.quireWindowed()")
+			}
 		}},
 		{Cmd: sel("webViewWebContentProcessDidTerminate:"), Fn: func(_ objc.ID, _ objc.SEL, v objc.ID) { v.Send(sel("reload")) }},
 	})
@@ -194,6 +212,7 @@ func (n *Native) menus(name string) {
 	page(m, "Zoom Out", "zoomOut", "-", cmd)
 	page(m, "Fit Width", "fit", "0", cmd)
 	line(m)
+	page(m, "Present", "present", "p", cmd|shift)
 	add(m, "Enter Full Screen", "toggleFullScreen:", "f", cmd|1<<18)
 
 	m = menu("Window")
@@ -233,6 +252,31 @@ func (n *Native) Run(url string) {
 	n.win.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
 	n.win.Send(sel("makeFirstResponder:"), n.view)
 	n.app.Send(sel("run"))
+}
+
+// FullScreen covers the whole screen, or goes back to the window as it was.
+func (n *Native) FullScreen(on bool) {
+	n.Do(func() {
+		if on {
+			n.was = n.isFull()
+		}
+		n.full = on || n.was
+		if !n.moving {
+			n.settle()
+		}
+	})
+}
+
+func (n *Native) isFull() bool {
+	const fullScreen = 1 << 14
+	return objc.Send[uint](n.win, sel("styleMask"))&fullScreen != 0
+}
+
+func (n *Native) settle() {
+	if n.isFull() != n.full {
+		n.moving = true
+		n.win.Send(sel("toggleFullScreen:"), objc.ID(0))
+	}
 }
 
 // Quit ends the program.

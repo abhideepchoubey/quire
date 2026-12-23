@@ -37,6 +37,27 @@ $p.Refresh()
 if (-not $ok) { throw 'the document did not open' }
 if (-not (Test-Path "$env:LOCALAPPDATA\Quire\Cache\webview")) { throw 'not using the native window' }
 Get-Content $set
+# F11 presents over the whole screen and Esc goes back to the same window.
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Win { [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Rt, B; } [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); }'
+function Where-Window { $r = New-Object Win+R; [void][Win]::GetWindowRect($p.MainWindowHandle, [ref]$r); "$($r.L) $($r.T) $($r.Rt) $($r.B)" }
+$before = Where-Window
+[void][Win]::SetForegroundWindow($p.MainWindowHandle)
+(New-Object -ComObject WScript.Shell).AppActivate($p.Id) | Out-Null
+Start-Sleep 1
+[Windows.Forms.SendKeys]::SendWait('{F11}')
+Start-Sleep 4
+$during = Where-Window
+Shot 'present'
+$m = New-Object IO.MemoryStream
+[Drawing.Image]::FromFile("$PWD\present.png").Save($m, [Drawing.Imaging.ImageFormat]::Jpeg)
+"PRESENT $([Convert]::ToBase64String($m.ToArray()))"
+[Windows.Forms.SendKeys]::SendWait('{ESC}')
+Start-Sleep 3
+$after = Where-Window
+"window $before, presenting $during, after $after"
+$b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+if ($during -ne "0 0 $($b.Width) $($b.Height)") { throw 'presenting did not fill the screen' }
+if ($after -ne $before) { throw 'the window did not come back' }
 [void]$p.CloseMainWindow()
 if (-not $p.WaitForExit(15000)) { Shot 'failed'; throw 'did not close' }
 Start-Process "$env:LOCALAPPDATA\Programs\Quire\uninstall.exe" '/S' -Wait

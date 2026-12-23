@@ -18,6 +18,7 @@ type Native struct {
 	hwnd  uintptr
 	view  *edge.Chromium
 	tasks chan func()
+	was   *placement // how the window was before it filled the screen
 	// OnFiles is for desktops that hand files to a running program.
 	// Windows starts another copy instead.
 	OnFiles func([]string)
@@ -64,6 +65,16 @@ type (
 		x, y           int32
 		private        uint32
 	}
+	placement struct {
+		size, flags, show uint32
+		min, max          [2]int32
+		normal            [4]int32
+	}
+	monitorInfo struct {
+		size          uint32
+		monitor, work [4]int32
+		flags         uint32
+	}
 	minMax struct{ reserved, maxSize, maxPos, minTrack, maxTrack [2]int32 }
 )
 
@@ -84,6 +95,10 @@ const (
 	idcArrow      = 32512
 	swShow        = 5
 	coinitSTA     = 2
+	gwlStyle      = ^uintptr(15) // -16
+	nearest       = 2
+	swpKeep       = 0x1 | 0x2 | 0x4 | 0x200 // size, position and order
+	swpFrame      = 0x20
 )
 
 // New prepares a window. It must be called from the main goroutine, which has
@@ -218,6 +233,33 @@ func (n *Native) Run(url string) {
 		call(user32, "TranslateMessage", uintptr(unsafe.Pointer(&m)))
 		call(user32, "DispatchMessageW", uintptr(unsafe.Pointer(&m)))
 	}
+}
+
+// FullScreen covers the whole screen, or goes back to the window as it was.
+func (n *Native) FullScreen(on bool) {
+	n.Do(func() {
+		if on == (n.was != nil) {
+			return
+		}
+		style := call(user32, "GetWindowLongPtrW", n.hwnd, gwlStyle)
+		if !on {
+			call(user32, "SetWindowLongPtrW", n.hwnd, gwlStyle, style|overlapped)
+			call(user32, "SetWindowPlacement", n.hwnd, uintptr(unsafe.Pointer(n.was)))
+			call(user32, "SetWindowPos", n.hwnd, 0, 0, 0, 0, 0, swpKeep|swpFrame)
+			n.was = nil
+			return
+		}
+		p, m := &placement{}, monitorInfo{}
+		p.size, m.size = uint32(unsafe.Sizeof(*p)), uint32(unsafe.Sizeof(m))
+		if call(user32, "GetWindowPlacement", n.hwnd, uintptr(unsafe.Pointer(p))) == 0 ||
+			call(user32, "GetMonitorInfoW", call(user32, "MonitorFromWindow", n.hwnd, nearest), uintptr(unsafe.Pointer(&m))) == 0 {
+			return
+		}
+		n.was = p
+		call(user32, "SetWindowLongPtrW", n.hwnd, gwlStyle, style&^overlapped)
+		r := m.monitor
+		call(user32, "SetWindowPos", n.hwnd, 0, uintptr(r[0]), uintptr(r[1]), uintptr(r[2]-r[0]), uintptr(r[3]-r[1]), 0x200|swpFrame)
+	})
 }
 
 // Quit ends Run.

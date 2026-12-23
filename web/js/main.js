@@ -9,20 +9,20 @@ import * as O from './organize.js';
 import * as F from './files.js';
 import * as D from './dialogs.js';
 import * as S from './sigs.js';
+import { present, presenting } from './present.js';
 import * as K from './keys.js';
-import { art } from './art.js';
 import { ask } from './ask.js';
 import './home.js';
 
 // ---- What each mode offers. Items: [icon, label, tool or function, flags]
-const tool = (ic, l, t) => ({ ic, l, tool: t });
+const tool = (ic, l, t, c) => ({ ic, l, tool: t, c });
 const act = (ic, l, run, f = {}) => ({ ic, l, run, ...f });
 const turn = (deg) => () => send({ op: 'rotate', pages: [app.tab.page], deg, label: 'Rotate page' });
 const addImage = async () => { const p = await F.pickPicture().catch(fail); if (p) T.placeImage(p); };
 const SEL = tool('mouse-pointer-2', 'Select', 'select');
 const MODES = {
-  view: ['book-open', 'View', () => [SEL, tool('hand', 'Move', 'hand'), 0, act('search', 'Find', () => openPanel('search')), act('bookmark', 'Bookmark', addBookmark), 0, act('rotate-ccw', 'Turn left', turn(270)), act('rotate-cw', 'Turn right', turn(90)), 0, act('printer', 'Print', D.print), act('info', 'Properties', D.properties)]],
-  comment: ['message-square', 'Comment', () => [SEL, 0, tool('highlighter', 'Highlight', 'highlight'), tool('underline', 'Underline', 'underline'), tool('strikethrough', 'Strike', 'strike'), tool('waves', 'Squiggle', 'squiggly'), 0, tool('pen', 'Pen', 'pen'), tool('pencil', 'Pencil', 'pencil'), tool('paintbrush', 'Marker', 'marker'), tool('eraser', 'Eraser', 'eraser'), 0, tool('type', 'Text', 'text'), tool('sticky-note', 'Note', 'note'), tool('stamp', 'Stamp', 'stamp'), 0, tool('square', 'Rectangle', 'rect'), tool('circle', 'Ellipse', 'ellipse'), tool('minus', 'Line', 'line'), tool('move-up-right', 'Arrow', 'arrow')]],
+  view: ['book-open', 'View', () => [SEL, tool('hand', 'Move', 'hand'), 0, act('presentation', 'Present', () => command('present')), 0, act('search', 'Find', () => openPanel('search')), act('bookmark', 'Bookmark', addBookmark), 0, act('rotate-ccw', 'Turn left', turn(270)), act('rotate-cw', 'Turn right', turn(90)), 0, act('printer', 'Print', D.print), act('info', 'Properties', D.properties)]],
+  comment: ['message-square', 'Comment', () => [SEL, 0, tool('highlighter', 'Highlight', 'highlight', 1), tool('underline', 'Underline', 'underline', 1), tool('strikethrough', 'Strike', 'strike', 1), tool('waves', 'Squiggle', 'squiggly', 1), 0, tool('pen', 'Pen', 'pen', 1), tool('pencil', 'Pencil', 'pencil', 1), tool('paintbrush', 'Marker', 'marker', 1), tool('eraser', 'Eraser', 'eraser'), 0, tool('type', 'Text', 'text', 1), tool('sticky-note', 'Note', 'note', 1), tool('stamp', 'Stamp', 'stamp', 1), 0, tool('square', 'Rectangle', 'rect', 1), tool('circle', 'Ellipse', 'ellipse', 1), tool('minus', 'Line', 'line', 1), tool('move-up-right', 'Arrow', 'arrow', 1)]],
   edit: ['file-pen', 'Edit', () => [tool('pencil-line', 'Edit page', 'content'), SEL, 0, tool('type', 'Add text', 'text'), act('image', 'Add picture', addImage), tool('link', 'Add link', 'link'), 0, tool('crop', 'Crop', 'crop'), act('droplets', 'Watermark', D.watermark), act('hash', 'Numbering', () => D.numbering())]],
   pages: ['files', 'Pages', () => { const n = O.chosen.size; return [act('file-plus', 'Add blank', D.insertBlank), act('files', 'Insert file', D.insertFile), 0, act('rotate-ccw', 'Turn left', () => O.pageOp('rotateLeft'), { off: !n }), act('rotate-cw', 'Turn right', () => O.pageOp('rotate'), { off: !n }), act('copy', 'Duplicate', () => O.pageOp('duplicate'), { off: !n }), act('trash-2', 'Delete', () => O.pageOp('delete'), { off: !n }), 0, act('file-output', 'Extract', D.extract), act('scissors', 'Split', D.split), act('combine', 'Combine', D.combine), 0, act('square-check', n === app.tab.v.pages.length ? 'Select none' : 'Select all', () => O.choose(n === app.tab.v.pages.length ? [] : app.tab.v.pages.map((_, i) => i)))]; }],
   forms: ['text-cursor-input', 'Forms', () => [tool('mouse-pointer-2', 'Fill in', 'select'), 0, tool('type', 'Add text', 'text'), tool('check', 'Check', 'markCheck'), tool('x', 'Cross', 'markCross'), tool('dot', 'Dot', 'markDot'), tool('calendar', 'Date', 'date'), 0, tool('text-cursor-input', 'Text field', 'fieldText'), tool('square-check', 'Checkbox', 'fieldCheck'), tool('list', 'Dropdown', 'fieldCombo'), 0, act('layers', 'Flatten', D.flatten)]],
@@ -67,13 +67,13 @@ function drawBar() {
   const keep = bar.scrollLeft;
   bar.replaceChildren();
   if (!app.tab) return;
-  if (app.mode !== 'pages') bar.append(h('button', { class: 'sidebtn' + (app.sideOpen ? ' on' : ''), title: K.tip('Side panel', 'side'), 'aria-pressed': String(!!app.sideOpen), onclick: toggle }, h('b', {}, icon('panel-left')), 'Panel'));
+  if (app.mode !== 'pages') bar.append(h('button', { class: 'sidebtn' + (app.sideOpen ? ' on' : ''), title: K.tip('Side panel', 'side'), 'aria-pressed': String(!!app.sideOpen), 'aria-label': 'Side panel', onclick: toggle }, icon('panel-left')));
   for (const x of MODES[app.mode][2]()) {
     if (!x) { bar.append(h('hr')); continue; }
     const on = x.tool && x.tool === app.tool;
-    bar.append(h('button', { class: [on && 'on', x.big && 'big', x.risk && 'risk'].filter(Boolean).join(' '), disabled: !!x.off, title: x.tool ? K.tip(x.l, 't:' + x.tool) : null, 'aria-pressed': x.tool ? String(on) : null, onclick: () => { emit('pop'); if (!x.tool) return x.run(); pickTool(x.tool); if (x.tool === 'cert') { if (app.tab.v.security.restricted) return emit('restricted'); toast('Drag a box where the signature should appear'); } } }, h('b', {}, art(x.tool, app.tools[x.tool]?.color) || icon(x.ic)), x.l));
+    bar.append(h('button', { class: [on && 'on', x.big && 'big', x.risk && 'risk'].filter(Boolean).join(' '), disabled: !!x.off, title: x.tool ? K.tip(x.l, 't:' + x.tool) : null, 'aria-pressed': x.tool ? String(on) : null, onclick: () => { emit('pop'); if (!x.tool) return x.run(); pickTool(x.tool); if (x.tool === 'cert') { if (app.tab.v.security.restricted) return emit('restricted'); toast('Drag a box where the signature should appear'); } } }, icon(x.ic), x.l, x.c && h('span', { class: 'dot', style: `background:${app.tools[x.tool]?.color || 'transparent'}` })));
   }
-  bar.append(h('button', { class: 'dock', title: low() ? 'Move the tools to the top' : 'Move the tools to the bottom', onclick: moveTray }, h('b', {}, icon(low() ? 'chevron-up' : 'chevron-down')), low() ? 'To top' : 'To bottom'));
+  bar.append(h('button', { class: 'dock', title: low() ? 'Move the tools to the top' : 'Move the tools to the bottom', 'aria-label': low() ? 'Move the tools to the top' : 'Move the tools to the bottom', onclick: moveTray }, icon(low() ? 'chevron-up' : 'chevron-down')));
   bar.scrollLeft = keep;
 }
 // The tray sits above the page, or below it for those who like it there.
@@ -123,7 +123,7 @@ function more(e) {
   const r = e.currentTarget.getBoundingClientRect(), d = !!app.tab;
   popup(r.right - 230, r.bottom + 6, [
     { icon: 'folder-open', label: 'Open', key: K.label('open'), run: () => F.openDialog() }, { icon: 'file-plus', label: 'New blank document', run: D.blank }, { icon: 'combine', label: 'Combine files', run: D.combine }, null,
-    ...(d ? [{ icon: 'save', label: 'Save as', key: K.label('saveAs'), run: () => F.save(true) }, { icon: 'file-output', label: 'Export', run: () => D.exportAs() }, { icon: 'info', label: 'Document properties', run: D.properties }, null] : []),
+    ...(d ? [{ icon: 'presentation', label: 'Present', key: K.label('present'), run: () => command('present') }, { icon: 'save', label: 'Save as', key: K.label('saveAs'), run: () => F.save(true) }, { icon: 'file-output', label: 'Export', run: () => D.exportAs() }, { icon: 'info', label: 'Document properties', run: D.properties }, null] : []),
     { icon: 'user-round', label: 'Preferences', run: D.preferences }, { icon: 'keyboard', label: 'Keyboard shortcuts', key: K.label('keys'), run: K.editor }, { icon: 'info', label: 'About Quire', run: D.about }]);
 }
 
@@ -178,9 +178,10 @@ const RUN = {
   watermark: D.watermark, numbering: () => D.numbering(), picture: addImage,
   pageDelete: onPages('delete'), pageRight: onPages('rotate'), pageLeft: onPages('rotateLeft'), pageCopy: onPages('duplicate'), pageBlank: D.insertBlank, extract: D.extract,
   zoomIn: () => zoom(1), zoomOut: () => zoom(-1), fit: () => V.fitTo('width'), side: toggle,
+  present: async () => { await finishEdit(); emit('pop'); present(); },
 };
 const ANY = new Set(['ask', 'open', 'blank', 'combine', 'keys', 'prefs', 'about', 'next', 'prev']); // work without a document
-const TYPING = new Set([...ANY, 'save', 'saveAs', 'print', 'close', 'find', 'zoomIn', 'zoomOut', 'fit']); // work while typing
+const TYPING = new Set([...ANY, 'save', 'saveAs', 'print', 'close', 'find', 'zoomIn', 'zoomOut', 'fit', 'present']); // work while typing
 const HOME = { select: 'view', hand: 'view', content: 'edit', signature: 'sign', redact: 'protect' };
 function command(id) {
   if (!app.tab && !ANY.has(id)) return;
@@ -220,7 +221,7 @@ const JOBS = [
   ['eye-off', 'Black out private text', 'redact hide censor cover remove sensitive', 't:redact'], ['info', 'Remove hidden information', 'metadata author clean sanitize private', D.sanitize],
   ['file-image', 'Turn pages into pictures', 'convert export images png jpg photo', () => D.exportAs('png')], ['align-left', 'Save as plain text', 'convert export txt', () => D.exportAs('txt')],
   ['scan-text', 'Make a scan searchable', 'ocr recognise recognize text scanned read copy', D.ocr], ['layers', 'Make marks permanent', 'flatten lock annotations forms', D.flatten],
-  ['folder-open', 'Open a PDF', 'load another', 'open'], ['file-plus', 'Start a blank document', 'new create empty', 'blank'], ['save', 'Save', 'keep store', 'save'], ['save', 'Save as a new file', 'copy rename another name', 'saveAs'], ['printer', 'Print', 'paper printer', 'print'],
+  ['folder-open', 'Open a PDF', 'load another', 'open'], ['file-plus', 'Start a blank document', 'new create empty', 'blank'], ['save', 'Save', 'keep store', 'save'], ['save', 'Save as a new file', 'copy rename another name', 'saveAs'], ['printer', 'Print', 'paper printer', 'print'], ['presentation', 'Present full screen', 'presentation slideshow slides show fullscreen projector f11', 'present'],
   ['undo-2', 'Undo', 'back mistake reverse', 'undo'], ['redo-2', 'Redo', 'again forward', 'redo'], ['bookmark', 'Bookmark this page', 'remember mark place', addBookmark], ['info', 'Document properties', 'title author details information size', 'info'],
   ['moon', 'Change between light and dark', 'theme night mode appearance black white', () => { savePrefs({ theme: dark() ? 'light' : 'dark' }); emit('theme'); }], ['panels-top-left', 'Move the tools to the top or bottom', 'toolbar tray position place layout adjust', () => moveTray()], ['keyboard', 'Change keyboard shortcuts', 'keys keymap hotkeys', 'keys'], ['user-round', 'Preferences', 'settings options name', 'prefs'],
 ];
@@ -236,7 +237,7 @@ function whatNow() {
 }
 // The Mac menu bar. Text fields keep their own undo.
 window.quireMenu = (id) => {
-  if (document.querySelector('dialog[open]')) return;
+  if (document.querySelector('dialog[open]') || (presenting() && id !== 'present')) return;
   if ((id === 'undo' || id === 'redo') && T.typing(document.activeElement)) return document.execCommand(id);
   command(id);
 };

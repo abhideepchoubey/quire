@@ -38,6 +38,7 @@ var (
 	gtkMain            func()
 	gtkMainQuit        func()
 	gtkMaximize        func(uintptr)
+	gtkFull, gtkUnfull func(uintptr)
 	gtkChooserNew      func(string, uintptr, int32, string, string) uintptr
 	gtkDialogRun       func(uintptr) int32
 	gtkChooserMultiple func(uintptr, bool)
@@ -100,6 +101,7 @@ func New(title string, w, h int, _ string) (*Native, error) {
 		{&gtkInitCheck, gtk, "gtk_init_check"}, {&gtkWindowNew, gtk, "gtk_window_new"}, {&gtkSetTitle, gtk, "gtk_window_set_title"},
 		{&gtkSetSize, gtk, "gtk_window_set_default_size"}, {&gtkSetIconName, gtk, "gtk_window_set_icon_name"}, {&gtkAdd, gtk, "gtk_container_add"},
 		{&gtkShowAll, gtk, "gtk_widget_show_all"}, {&gtkMain, gtk, "gtk_main"}, {&gtkMainQuit, gtk, "gtk_main_quit"}, {&gtkMaximize, gtk, "gtk_window_maximize"},
+		{&gtkFull, gtk, "gtk_window_fullscreen"}, {&gtkUnfull, gtk, "gtk_window_unfullscreen"},
 		{&gtkChooserNew, gtk, "gtk_file_chooser_native_new"}, {&gtkDialogRun, gtk, "gtk_native_dialog_run"},
 		{&gtkChooserMultiple, gtk, "gtk_file_chooser_set_select_multiple"}, {&gtkChooserName, gtk, "gtk_file_chooser_set_current_name"},
 		{&gtkChooserFolder, gtk, "gtk_file_chooser_set_current_folder"}, {&gtkChooserConfirm, gtk, "gtk_file_chooser_set_do_overwrite_confirmation"},
@@ -168,6 +170,17 @@ func (n *Native) Run(url string) {
 	wkLoad(n.view, url)
 	gtkShowAll(n.win)
 	gtkMain()
+}
+
+// FullScreen covers the whole screen, or goes back to the window as it was.
+func (n *Native) FullScreen(on bool) {
+	n.Do(func() {
+		if on {
+			gtkFull(n.win)
+		} else {
+			gtkUnfull(n.win)
+		}
+	})
 }
 
 // Quit ends Run.

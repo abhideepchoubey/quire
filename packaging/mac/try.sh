@@ -27,6 +27,21 @@ sleep 4
 screencapture -x mac.png || :
 # A small copy in the log, for a quick look.
 if sips -Z 1200 -s format jpeg -s formatOptions 60 mac.png --out small.jpg >/dev/null 2>&1; then echo "PICTURE $(base64 <small.jpg | tr -d "\n")"; fi
+# Presenting, where this machine lets scripts use the menus.
+full() { osascript -e 'tell application "System Events" to tell process "quire" to get value of attribute "AXFullScreen" of window 1'; }
+if osascript -e 'tell application "System Events" to tell process "quire" to click menu item "Present" of menu "View" of menu bar 1' >/dev/null; then
+	sleep 5
+	during=$(full) || during=unknown
+	screencapture -x present.png || :
+	if sips -Z 1200 -s format jpeg -s formatOptions 60 present.png --out small.jpg >/dev/null 2>&1; then echo "PRESENT $(base64 <small.jpg | tr -d "\n")"; fi
+	osascript -e 'tell application "System Events" to key code 53'
+	sleep 5
+	after=$(full) || after=unknown
+	echo "full screen while presenting: $during, after: $after"
+	[ "$during" = true ] && [ "$after" = false ]
+else
+	echo "menus not allowed here, presenting not tried"
+fi
 osascript -e 'quit app "Quire"' || :
 for _ in $(seq 20); do pgrep -x quire >/dev/null || break; sleep 1; done
 if pgrep -x quire; then echo "did not quit"; screencapture -x failed.png; exit 1; fi

@@ -3,7 +3,6 @@ import { $, h, icon, api, ago, fail, plural, toast } from './util.js';
 import { app, on, addTab, setToolbar } from './app.js';
 import { openDialog, openPath, nice } from './files.js';
 import * as D from './dialogs.js';
-import { art } from './art.js';
 
 const home = $('#home');
 const covers = new Map();
@@ -27,8 +26,7 @@ function render() {
     (app.start.recovery || []).map((r) => h('div', { class: 'rescue' }, icon('info'), h('span', { class: 'grow' }, h('b', {}, r.name || 'Untitled'), ` has unsaved work from ${ago(r.time).toLowerCase()}.`), h('button', { class: 'btn', onclick: () => rescue(r, true) }, 'Discard'), h('button', { class: 'btn pri', onclick: () => rescue(r) }, 'Restore'))),
     h('div', { class: 'desk' },
       h('div', { class: 'open' }, h('h1', {}, 'Put your mark on ', h('em', {}, 'any PDF')), h('p', {}, 'Open a file, or drop one anywhere here. Everything stays on this computer.'),
-        h('div', { class: 'cta' }, h('button', { class: 'btn pri', onclick: () => openDialog() }, icon('folder-open'), 'Open PDF'), h('button', { class: 'btn', onclick: D.blank }, icon('file-plus'), 'Blank page')),
-        ['highlight', 'pen', 'pencil', 'marker'].map((t, n) => art(t, ['#ffd84d', '#1b3f8b', '#14231e', '#1f7a4d'][n]))),
+        h('div', { class: 'cta' }, h('button', { class: 'btn pri', onclick: () => openDialog() }, icon('folder-open'), 'Open PDF'), h('button', { class: 'btn', onclick: D.blank }, icon('file-plus'), 'Blank page'))),
       h('div', { class: 'tasks' }, tasks.map(([ic, l, d, run]) => h('button', { onclick: run }, icon(ic), h('span', {}, h('b', {}, l), h('small', {}, d)))))),
     h('h2', {}, 'Recent'),
     rec.length ? h('div', { class: 'recent' }, rec.slice(0, 12).map((r) => {

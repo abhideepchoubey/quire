@@ -12,7 +12,7 @@ const GROUPS = [
   ['Edit', [['undo', 'Undo', 'mod+z'], ['redo', 'Redo', 'mod+shift+z'], ['duplicate', 'Duplicate', 'mod+d'], ['ask', 'What do you want to do?', 'mod+k'], ['find', 'Find', 'mod+f'], ['watermark', 'Add a watermark', 'mod+shift+k'], ['numbering', 'Number the pages', ''], ['picture', 'Add a picture', 'mod+shift+i']]],
   ['Pages', [['pageDelete', 'Delete this page', 'mod+backspace'], ['pageRight', 'Turn right', ']'], ['pageLeft', 'Turn left', '['], ['pageBlank', 'Insert blank page', ''], ['pageCopy', 'Duplicate this page', ''], ['extract', 'Extract pages', '']]],
   ['Tools', [['t:select', 'Select', 'v'], ['t:hand', 'Move the page', 'd'], ['t:highlight', 'Highlight', 'h'], ['t:underline', 'Underline', 'u'], ['t:strike', 'Strike through', 'k'], ['t:squiggly', 'Squiggly line', ''], ['t:pen', 'Pen', 'p'], ['t:pencil', 'Pencil', 'b'], ['t:marker', 'Marker', 'm'], ['t:eraser', 'Eraser', 'e'], ['t:text', 'Text box', 't'], ['t:note', 'Note', 'n'], ['t:stamp', 'Stamp', 's'], ['t:rect', 'Rectangle', 'r'], ['t:ellipse', 'Ellipse', 'o'], ['t:line', 'Line', 'l'], ['t:arrow', 'Arrow', 'a'], ['t:content', 'Edit text on the page', 'i'], ['t:signature', 'Signature', 'g'], ['t:redact', 'Mark to redact', 'x']]],
-  ['Go to', [['m:view', 'View', '1'], ['m:comment', 'Comment', '2'], ['m:edit', 'Edit', '3'], ['m:pages', 'Pages', '4'], ['m:forms', 'Forms', '5'], ['m:sign', 'Sign', '6'], ['m:protect', 'Protect', '7'], ['m:convert', 'Convert', '8'], ['zoomIn', 'Zoom in', 'mod+='], ['zoomOut', 'Zoom out', 'mod+-'], ['fit', 'Fit width', 'mod+0'], ['side', 'Side panel', 'mod+b'], ['keys', 'Keyboard shortcuts', 'f1']]],
+  ['Go to', [['present', 'Present', MAC ? 'mod+shift+p' : 'f11'], ['m:view', 'View', '1'], ['m:comment', 'Comment', '2'], ['m:edit', 'Edit', '3'], ['m:pages', 'Pages', '4'], ['m:forms', 'Forms', '5'], ['m:sign', 'Sign', '6'], ['m:protect', 'Protect', '7'], ['m:convert', 'Convert', '8'], ['zoomIn', 'Zoom in', 'mod+='], ['zoomOut', 'Zoom out', 'mod+-'], ['fit', 'Fit width', 'mod+0'], ['side', 'Side panel', 'mod+b'], ['keys', 'Keyboard shortcuts', 'f1']]],
 ];
 const ALL = new Map(GROUPS.flatMap(([, l]) => l.map((c) => [c[0], c])));
 const tidy = (k) => (MAC ? k : k.replace(/^ctrl\+/, 'mod+'));
@@ -44,7 +44,7 @@ export function match(e) {
   const c = read(e);
   if (!c) return null;
   for (const id of ALL.keys()) if (keyOf(id) === c) return id;
-  return c === 'mod+y' ? 'redo' : null;
+  return { 'mod+y': 'redo', f11: 'present' }[c] || null;
 }
 
 // Keys with a fixed meaning, so no command can take them.
