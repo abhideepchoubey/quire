@@ -27,6 +27,9 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - run: packaging/build.sh "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY"
-      - run: gh release create "$GITHUB_REF_NAME" --generate-notes dist/*
+      # The release already exists when it was made on the website.
+      - run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
         env:
           GH_TOKEN: ${{ github.token }}
