@@ -1,7 +1,7 @@
 name: build
 on:
   push:
-    branches: [main, mac-app]
+    branches: [main]
     paths-ignore: ['*.md']
   pull_request:
 permissions:
@@ -76,3 +76,27 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: screen-windows, path: "*.png" }
+
+  # Keeps the tested packages on a branch of their own, which only ever holds
+  # the newest ones. packaging/publish.sh takes them from there.
+  packages:
+    if: github.event_name == 'push'
+    needs: [test, try-mac, try-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - run: |
+          sh packaging/sums.sh
+          cp VERSION dist/
+          name=$(git log -1 --format=%an) email=$(git log -1 --format=%ae)
+          cd dist
+          git init -q -b packages
+          git add -A
+          git -c user.name="$name" -c user.email="$email" commit -qm "Packages of $GITHUB_SHA"
+          git push -f "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" packages
+        env:
+          GH_TOKEN: ${{ github.token }}
