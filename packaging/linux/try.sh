@@ -27,15 +27,24 @@ quire "$home/contract.pdf" >"$home/log" 2>&1 &
 q=$!
 trap 'kill $q $x 2>/dev/null || :' EXIT
 for _ in $(seq 40); do grep -q contract.pdf "$home/.config/quire/settings.json" 2>/dev/null && break; sleep 1; done
-sleep 4
-cat "$home/log"
 out=linux-${pkg##*.}.png
-import -window root "$out"
-xdotool search --name Quire >/dev/null || { echo "no app window"; exit 1; }
-# A blank or missing page has none of the yellow of the selected tab.
-yellow=$(convert "$out" -fuzz 8% -fill black +opaque '#ffd84d' -fill white -opaque '#ffd84d' -format '%[fx:int(mean*w*h)]' info:)
+# A blank or missing page has none of the yellow of the selected tab. Slow
+# machines take a while to draw it.
+yellow=0
+for _ in $(seq 45); do
+	import -window root "$out"
+	yellow=$(convert "$out" -fuzz 8% -fill black +opaque '#ffd84d' -fill white -opaque '#ffd84d' -format '%[fx:int(mean*w*h)]' info:)
+	[ "$yellow" -gt 200 ] && break
+	sleep 1
+done
+cat "$home/log"
 echo "yellow $yellow"
-[ "$yellow" -gt 200 ] || { echo "the window is blank"; exit 1; }
+xdotool search --name Quire >/dev/null || { echo "no app window"; exit 1; }
+[ "$yellow" -gt 200 ] || {
+	echo "the window is blank"
+	echo "PICTURE $(convert "$out" -resize 700x -quality 50 jpg:- | base64 -w0)"
+	exit 1
+}
 kill $q
 $remove >/dev/null
 [ ! -e /usr/bin/quire ] && [ ! -e /usr/share/applications/quire.desktop ]
