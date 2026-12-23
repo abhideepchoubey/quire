@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Quire
+GenericName=PDF Editor
+Comment=Mark up, sign, fill in and edit PDF documents
+Exec=quire %F
+Icon=quire
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;
+Keywords=pdf;sign;annotate;highlight;form;merge;
+StartupNotify=true
+StartupWMClass=quire
