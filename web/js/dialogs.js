@@ -264,6 +264,7 @@ export async function print() {
 }
 export async function preferences() {
   const a = text(app.prefs.author || ''), th = options('th', [['auto', 'Same as the system'], ['light', 'Light'], ['dark', 'Dark']], app.prefs.theme || 'auto', (v) => { savePrefs({ theme: v }); emit('theme'); });
-  await dialog('Preferences', null, () => ({ body: [field('Your name', a, 'Shown on the comments you write.'), h('div', { class: 'f' }, h('label', {}, 'Appearance'), th)], actions: [{ label: 'Done', kind: 'pri', run: () => { savePrefs({ author: a.value.trim() }); return true; } }] }));
+  const tr = options('tr', [['top', 'Above the page'], ['bottom', 'Below the page']], app.prefs.tray || 'top', (v) => { savePrefs({ tray: v }); emit('tray'); });
+  await dialog('Preferences', null, () => ({ body: [field('Your name', a, 'Shown on the comments you write.'), h('div', { class: 'f' }, h('label', {}, 'Appearance'), th), h('div', { class: 'f' }, h('label', {}, 'Tools'), tr)], actions: [{ label: 'Done', kind: 'pri', run: () => { savePrefs({ author: a.value.trim() }); return true; } }] }));
 }
 export const about = () => dialog('Quire ' + app.start.version, 'A PDF editor for Mac, Windows and Linux. Your documents never leave this computer.', () => ({ body: h('p', { style: 'font-size:13.5px;color:var(--dim)' }, 'Built with PDFium, pdfcpu, pdfsign, wazero, the Liberation fonts, Hanken Grotesk and Lucide icons.'), actions: [{ label: 'Close', kind: 'pri', run: () => true }] }));

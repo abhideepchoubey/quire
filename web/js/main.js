@@ -73,8 +73,14 @@ function drawBar() {
     const on = x.tool && x.tool === app.tool;
     bar.append(h('button', { class: [on && 'on', x.big && 'big', x.risk && 'risk'].filter(Boolean).join(' '), disabled: !!x.off, title: x.tool ? K.tip(x.l, 't:' + x.tool) : null, 'aria-pressed': x.tool ? String(on) : null, onclick: () => { emit('pop'); if (!x.tool) return x.run(); pickTool(x.tool); if (x.tool === 'cert') { if (app.tab.v.security.restricted) return emit('restricted'); toast('Drag a box where the signature should appear'); } } }, h('b', {}, art(x.tool, app.tools[x.tool]?.color) || icon(x.ic)), x.l));
   }
+  bar.append(h('button', { class: 'dock', title: low() ? 'Move the tools to the top' : 'Move the tools to the bottom', onclick: moveTray }, h('b', {}, icon(low() ? 'chevron-up' : 'chevron-down')), low() ? 'To top' : 'To bottom'));
   bar.scrollLeft = keep;
 }
+// The tray sits above the page, or below it for those who like it there.
+const low = () => app.prefs.tray === 'bottom';
+const place = () => { document.body.classList.toggle('low', low()); drawBar(); };
+const moveTray = () => { savePrefs({ tray: low() ? 'top' : 'bottom' }); place(); };
+on('tray', place);
 // A narrow window cannot show the whole tray: the wheel slides it.
 bar.addEventListener('wheel', (e) => { if (!e.deltaX) bar.scrollLeft += e.deltaY; }, { passive: true });
 let shutBanner = '';
@@ -144,6 +150,7 @@ mq.addEventListener('change', theme);
 on('theme', theme);
 for (const ev of ['chrome', 'tab', 'view', 'tool', 'home']) on(ev, chrome);
 on('annots', () => { if (app.mode === 'protect' || app.mode === 'comment') toolbar(); });
+on('ink', toolbar);
 on('page', pager); on('zoom', pager);
 on('extract', D.extract);
 on('restricted', () => D.unlock());
@@ -215,9 +222,9 @@ const JOBS = [
   ['scan-text', 'Make a scan searchable', 'ocr recognise recognize text scanned read copy', D.ocr], ['layers', 'Make marks permanent', 'flatten lock annotations forms', D.flatten],
   ['folder-open', 'Open a PDF', 'load another', 'open'], ['file-plus', 'Start a blank document', 'new create empty', 'blank'], ['save', 'Save', 'keep store', 'save'], ['save', 'Save as a new file', 'copy rename another name', 'saveAs'], ['printer', 'Print', 'paper printer', 'print'],
   ['undo-2', 'Undo', 'back mistake reverse', 'undo'], ['redo-2', 'Redo', 'again forward', 'redo'], ['bookmark', 'Bookmark this page', 'remember mark place', addBookmark], ['info', 'Document properties', 'title author details information size', 'info'],
-  ['moon', 'Change between light and dark', 'theme night mode appearance black white', () => { savePrefs({ theme: dark() ? 'light' : 'dark' }); emit('theme'); }], ['keyboard', 'Change keyboard shortcuts', 'keys keymap hotkeys', 'keys'], ['user-round', 'Preferences', 'settings options name', 'prefs'],
+  ['moon', 'Change between light and dark', 'theme night mode appearance black white', () => { savePrefs({ theme: dark() ? 'light' : 'dark' }); emit('theme'); }], ['panels-top-left', 'Move the tools to the top or bottom', 'toolbar tray position place layout adjust', () => moveTray()], ['keyboard', 'Change keyboard shortcuts', 'keys keymap hotkeys', 'keys'], ['user-round', 'Preferences', 'settings options name', 'prefs'],
 ];
-const NO_DOC = new Set(['Change between light and dark']);
+const NO_DOC = new Set(['Change between light and dark', 'Move the tools to the top or bottom']);
 function whatNow() {
   const jobs = JOBS.map(([ic, name, also, run, top]) => ({ icon: ic, name, also, top, key: typeof run === 'string' ? run : null, run: async () => {
     try {
@@ -309,7 +316,7 @@ live.onopen = () => { clearTimeout(lost); lost = null; };
 (async () => {
   app.start = await api('start');
   loadPrefs(app.start.prefs);
-  theme();
+  theme(); place();
   emit('home', true);
   for (const f of ['12px QSans', '700 12px QSans', 'italic 12px QSans', 'italic 700 12px QSans', '12px QSerif', '700 12px QSerif', '12px QMono']) document.fonts.load(f);
   for (const id of app.start.docs) addTab(await api('doc/' + id));

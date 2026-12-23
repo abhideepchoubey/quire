@@ -26,7 +26,7 @@ export function loadPrefs(p) {
 }
 export const savePrefs = (patch) => { Object.assign(app.prefs, patch); return api('prefs', patch, { method: 'PUT' }).catch(fail); };
 const saveTools = debounce(() => savePrefs({ tools: app.tools }), 600);
-export function setTool(k, patch) { Object.assign(app.tools[k], patch); saveTools(); }
+export function setTool(k, patch) { Object.assign(app.tools[k], patch); saveTools(); emit('ink', k); }
 
 export function addTab(v) {
   let t = app.tabs.find((x) => x.id === v.id);

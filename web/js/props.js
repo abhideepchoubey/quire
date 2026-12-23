@@ -177,4 +177,5 @@ function sigCard() {
 
 for (const ev of ['tool', 'sel', 'tab', 'view', 'annots']) on(ev, () => { if (ev !== 'annots' && ev !== 'view' || !card.contains(document.activeElement) || !app.sel.length) render(); });
 on('sigs', render);
+on('ink', (k) => { const n = k === app.tool && sample(k, app.tools[k]); if (n) card.querySelector('.stroke')?.replaceWith(n); });
 on('focusnote', () => $('#noteBox')?.focus());
