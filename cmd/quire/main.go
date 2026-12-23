@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"time"
 
 	"quire/internal/engine"
@@ -71,6 +72,7 @@ func main() {
 			files = append(files, p)
 		}
 	}
+	debug.SetGCPercent(50) // documents are big; prefer less memory over less work
 	dirs := folders()
 	eng, err := engine.New(dirs.Cache)
 	if err != nil {
@@ -78,6 +80,7 @@ func main() {
 	}
 	s := server.New(eng, dirs, web.Files, files)
 	s.Version = version
+	defer s.Close()
 
 	if *serve {
 		url, err := s.Listen()

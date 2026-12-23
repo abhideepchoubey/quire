@@ -53,14 +53,24 @@ func (s *Server) do(ctx context.Context, d *doc, o op) (msg string, err error) {
 	switch o.Op {
 	case "undo":
 		if n := len(d.undo); n > 0 {
+			if !d.undo[n-1].base.data.load() {
+				return "", errLost
+			}
+			before := d.blobs()
 			d.redo = append(d.redo, d.cur)
 			d.cur, d.undo = d.undo[n-1], d.undo[:n-1]
+			s.settle(d, before)
 		}
 		return "", nil
 	case "redo":
 		if n := len(d.redo); n > 0 {
+			if !d.redo[n-1].base.data.load() {
+				return "", errLost
+			}
+			before := d.blobs()
 			d.undo = append(d.undo, d.cur)
 			d.cur, d.redo = d.redo[n-1], d.redo[:n-1]
+			s.settle(d, before)
 		}
 		return "", nil
 	}
@@ -73,7 +83,7 @@ func (s *Server) do(ctx context.Context, d *doc, o op) (msg string, err error) {
 		n.annots = []pdfx.Annot{}
 	}
 	n.label = o.Label
-	data, count := n.base.data, len(n.base.pages)
+	data, count := n.base.data.bytes(), len(n.base.pages)
 	if o.Rev != 0 && o.Rev != n.base.rev {
 		return "", errors.New("the page changed in the meantime, please try again")
 	}
@@ -258,7 +268,7 @@ func (s *Server) do(ctx context.Context, d *doc, o op) (msg string, err error) {
 	if order != nil {
 		n.annots = remap(n.annots, order)
 	}
-	d.push(n)
+	s.push(d, n)
 	return msg, nil
 }
 
@@ -373,7 +383,7 @@ func (s *Server) recognise(ctx context.Context, b *base, pages []int, lang strin
 			continue // already has text
 		}
 		w := int(min(b.pages[i].W*300/72, 6000))
-		png, err := s.eng.Render(b.key(), b.data, i, w)
+		png, err := s.eng.Render(b.key(), b.data.bytes(), i, w)
 		if err != nil {
 			return nil, "", err
 		}
@@ -389,7 +399,7 @@ func (s *Server) recognise(ctx context.Context, b *base, pages []int, lang strin
 	if words == 0 {
 		return nil, "Nothing to recognise: these pages already have text, or none was found", nil
 	}
-	out, err := s.eng.AddTextLayer(b.data, layers)
+	out, err := s.eng.AddTextLayer(b.data.bytes(), layers)
 	return out, fmt.Sprintf("Recognised %s on %s", plural(words, "word"), plural(len(layers), "page")), err
 }
 

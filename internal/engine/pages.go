@@ -74,7 +74,7 @@ func (e *Engine) InsertBlank(data []byte, at int, w, h float64) ([]byte, error) 
 // A nil data starts a new document.
 func (e *Engine) Import(data, src []byte, pages []int, at int) ([]byte, error) {
 	return e.edit(data, func(p pdfium.Pdfium, doc references.FPDF_DOCUMENT) error {
-		s, err := p.OpenDocument(&requests.OpenDocument{File: &src})
+		s, err := p.OpenDocument(&requests.OpenDocument{FileReader: bytes.NewReader(src), FileReaderSize: int64(len(src))})
 		if err != nil {
 			return openErr(err)
 		}
@@ -89,7 +89,7 @@ func (e *Engine) Merge(docs [][]byte) (out []byte, err error) {
 	return e.edit(nil, func(p pdfium.Pdfium, doc references.FPDF_DOCUMENT) error {
 		at := 0
 		for k := range docs {
-			s, err := p.OpenDocument(&requests.OpenDocument{File: &docs[k]})
+			s, err := p.OpenDocument(&requests.OpenDocument{FileReader: bytes.NewReader(docs[k]), FileReaderSize: int64(len(docs[k]))})
 			if err != nil {
 				return openErr(err)
 			}

@@ -14,7 +14,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
+	"time"
 
 	pdfium "github.com/klippa-app/go-pdfium"
 	"github.com/klippa-app/go-pdfium/enums"
@@ -34,6 +36,7 @@ type Engine struct {
 	pool      pdfium.Pool
 	renderers chan *renderer
 	editors   chan struct{}
+	idle      *time.Timer
 }
 
 // renderer keeps its last document open so that scrolling through a file does
@@ -48,6 +51,7 @@ type renderer struct {
 const (
 	renderWorkers = 3
 	editWorkers   = 2
+	idleAfter     = 8 * time.Second
 )
 
 // New starts the engine. Compiled machine code is cached in cacheDir so only
@@ -77,7 +81,38 @@ func New(cacheDir string) (*Engine, error) {
 	for i := 0; i < renderWorkers; i++ {
 		e.renderers <- &renderer{}
 	}
+	e.idle = time.AfterFunc(idleAfter, e.Trim)
 	return e, nil
+}
+
+// Trim gives memory back to the system. Workers start again when needed, which
+// takes a few milliseconds.
+func (e *Engine) Trim() {
+	for range renderWorkers {
+		select {
+		case r := <-e.renderers:
+			r.stop(true)
+			e.renderers <- r
+		default: // busy; the next quiet moment gets it
+		}
+	}
+	go debug.FreeOSMemory()
+}
+
+// stop ends the instance. Only a healthy one can close its document, which
+// also lets go of the file content.
+func (r *renderer) stop(healthy bool) {
+	if r.inst != nil {
+		func() {
+			defer func() { _ = recover() }()
+			if healthy {
+				r.inst.Close()
+			} else {
+				r.inst.Kill()
+			}
+		}()
+	}
+	*r = renderer{}
 }
 
 // Close shuts the engine down.
@@ -99,12 +134,11 @@ func guard(err *error) {
 // view runs fn against a cached open copy of the document.
 func (e *Engine) view(key string, data []byte, fn func(p pdfium.Pdfium, doc references.FPDF_DOCUMENT) error) (err error) {
 	r := <-e.renderers
-	defer func() { e.renderers <- r }()
+	defer func() { e.renderers <- r; e.idle.Reset(idleAfter) }()
 	healthy := false
 	defer func() {
 		if !healthy && r.inst != nil { // a trapped instance is not reusable
-			func() { defer func() { _ = recover() }(); r.inst.Kill() }()
-			*r = renderer{}
+			r.stop(false)
 		}
 	}()
 	defer guard(&err)
@@ -118,7 +152,7 @@ func (e *Engine) view(key string, data []byte, fn func(p pdfium.Pdfium, doc refe
 			r.inst.FPDF_CloseDocument(&requests.FPDF_CloseDocument{Document: r.doc})
 			r.open = false
 		}
-		d, err := r.inst.OpenDocument(&requests.OpenDocument{File: &data})
+		d, err := r.inst.OpenDocument(&requests.OpenDocument{FileReader: bytes.NewReader(data), FileReaderSize: int64(len(data))})
 		if err != nil {
 			return openErr(err)
 		}
@@ -134,7 +168,7 @@ func (e *Engine) view(key string, data []byte, fn func(p pdfium.Pdfium, doc refe
 // with opens the document on a throw-away instance.
 func (e *Engine) with(data []byte, password string, fn func(p pdfium.Pdfium, doc references.FPDF_DOCUMENT) error) (err error) {
 	e.editors <- struct{}{}
-	defer func() { <-e.editors }()
+	defer func() { <-e.editors; e.idle.Reset(idleAfter) }()
 	inst, err := e.pool.GetInstance(0)
 	if err != nil {
 		return err
@@ -149,7 +183,7 @@ func (e *Engine) with(data []byte, password string, fn func(p pdfium.Pdfium, doc
 		}
 		doc = d.Document
 	} else {
-		req := &requests.OpenDocument{File: &data}
+		req := &requests.OpenDocument{FileReader: bytes.NewReader(data), FileReaderSize: int64(len(data))}
 		if password != "" {
 			req.Password = &password
 		}

@@ -19,6 +19,7 @@ name=$(git log -1 --format=%an "$commit") email=$(git log -1 --format=%ae "$comm
 rm -rf "$dir/.git"
 mkdir -p "$dir/.github/workflows"
 cp packaging/website-release.yml "$dir/.github/workflows/release.yml"
+echo '{ "git": { "deploymentEnabled": false } }' >"$dir/vercel.json" # downloads are not a website
 git -C "$dir" init -q -b downloads
 git -C "$dir" add -A
 git -C "$dir" -c user.name="$name" -c user.email="$email" commit -qm "Quire $version"

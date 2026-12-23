@@ -26,7 +26,7 @@ func newID() string {
 
 // base is one immutable revision of the page content.
 type base struct {
-	data    []byte
+	data    *blob
 	rev     int64
 	pages   []engine.Page
 	outline []engine.Outline
@@ -51,7 +51,7 @@ type doc struct {
 	id       string
 	path     string // "" until saved
 	name     string
-	orig     []byte // the file as last read or written
+	orig     *blob  // the file as last read or written
 	password string // opens orig
 	origSeq  int64  // state that orig represents
 	savedSeq int64
@@ -65,7 +65,7 @@ type doc struct {
 }
 
 func (s *Server) newBase(data []byte) (*base, error) {
-	b := &base{data: data, rev: seq.Add(1), text: map[int]engine.Text{}}
+	b := &base{data: newBlob(data), rev: seq.Add(1), text: map[int]engine.Text{}}
 	var err error
 	if b.pages, err = s.eng.Pages(b.key(), data); err != nil {
 		return nil, err
@@ -120,30 +120,28 @@ func (s *Server) load(d *doc, data []byte, password string) error {
 		sigs = []sign.Status{{Name: "Unreadable signature", Problems: []string{err.Error()}}}
 	}
 	n := seq.Add(1)
-	d.orig, d.password, d.acc, d.assets, d.sigs = data, password, acc, assets, sigs
+	before := d.blobs()
+	orig := b.data // most files need no second copy
+	if len(rest) != len(data) || &rest[0] != &data[0] {
+		orig = newBlob(data)
+	}
+	d.orig, d.password, d.acc, d.assets, d.sigs = orig, password, acc, assets, sigs
 	d.cur = state{base: b, annots: annots, sec: sec, seq: n}
 	d.origSeq, d.savedSeq, d.recovery = n, n, n
 	d.undo, d.redo = nil, nil
+	s.settle(d, before)
 	return nil
 }
 
-func (d *doc) push(n state) {
+func (s *Server) push(d *doc, n state) {
+	before := d.blobs()
 	n.seq = seq.Add(1)
 	d.undo = append(d.undo, d.cur)
 	d.cur, d.redo = n, nil
-	// Bound memory: revisions share data unless page content changed.
-	seen, total := map[int64]bool{}, 0
-	for i := len(d.undo) - 1; i >= 0; i-- {
-		if b := d.undo[i].base; !seen[b.rev] {
-			seen[b.rev] = true
-			total += len(b.data)
-		}
-		if total > 512<<20 || len(d.undo)-i > 200 {
-			d.undo = append([]state(nil), d.undo[i+1:]...)
-			break
-		}
-	}
+	s.settle(d, before)
 }
+
+var errLost = errors.New("this step could not be read back from disk")
 
 func (d *doc) dirty() bool { return d.cur.seq != d.savedSeq }
 
@@ -151,9 +149,12 @@ func (d *doc) dirty() bool { return d.cur.seq != d.savedSeq }
 // for byte, which keeps existing signatures valid.
 func (d *doc) export() ([]byte, error) {
 	if d.cur.seq == d.origSeq {
-		return d.orig, nil
+		if b := d.orig.bytes(); b != nil {
+			return b, nil
+		}
+		return nil, errLost
 	}
-	b, err := pdfx.SetAnnots(d.cur.base.data, d.cur.annots, d.assets)
+	b, err := pdfx.SetAnnots(d.cur.base.data.bytes(), d.cur.annots, d.assets)
 	if err != nil {
 		return nil, err
 	}
@@ -179,13 +180,17 @@ func (s *Server) save(d *doc, path string) error {
 		return err
 	}
 	d.path, d.name = path, filepath.Base(path)
-	d.orig, d.password = b, d.openPassword()
+	before := d.blobs()
+	if d.cur.seq != d.origSeq {
+		d.orig, d.password = newBlob(b), d.openPassword()
+	}
 	if d.cur.seq != d.origSeq && len(d.sigs) > 0 {
 		if st, err := s.ids.Verify(b, d.password); err == nil {
 			d.sigs = st
 		}
 	}
 	d.origSeq, d.savedSeq = d.cur.seq, d.cur.seq
+	s.settle(d, before)
 	s.dropRecovery(d)
 	s.remember(d)
 	return nil
@@ -257,7 +262,7 @@ type view struct {
 func (d *doc) view() view {
 	c := &d.cur
 	v := view{ID: d.id, Name: d.name, Path: filepath.ToSlash(d.path), Rev: c.base.rev, Seq: c.seq, Dirty: d.dirty(), Pages: c.base.pages,
-		Annots: c.annots, Outline: c.base.outline, Fields: c.base.fields, Sigs: d.sigs, SigsStale: len(d.sigs) > 0 && c.seq != d.origSeq, Size: len(d.orig)}
+		Annots: c.annots, Outline: c.base.outline, Fields: c.base.fields, Sigs: d.sigs, SigsStale: len(d.sigs) > 0 && c.seq != d.origSeq, Size: d.orig.size}
 	if n := len(d.undo); n > 0 {
 		v.Undo = c.label
 	}
@@ -280,7 +285,7 @@ func (s *Server) pageText(b *base, i int) (engine.Text, error) {
 	if ok {
 		return t, nil
 	}
-	t, err := s.eng.Text(b.key(), b.data, i)
+	t, err := s.eng.Text(b.key(), b.data.bytes(), i)
 	if err == nil {
 		b.mu.Lock()
 		b.text[i] = t

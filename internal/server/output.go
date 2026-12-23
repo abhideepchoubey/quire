@@ -21,12 +21,12 @@ import (
 )
 
 func (s *Server) info(_ *http.Request, d *doc) (any, error) {
-	return pdfx.ReadInfo(d.cur.base.data)
+	return pdfx.ReadInfo(d.cur.base.data.bytes())
 }
 
 // final returns the current pages with markup, unprotected.
 func (d *doc) final() ([]byte, error) {
-	return pdfx.SetAnnots(d.cur.base.data, d.cur.annots, d.assets)
+	return pdfx.SetAnnots(d.cur.base.data.bytes(), d.cur.annots, d.assets)
 }
 
 func (s *Server) export(r *http.Request, d *doc) (any, error) {
@@ -153,7 +153,7 @@ func (s *Server) docx(b *base, pages []int) ([]byte, error) {
 		return o.String()
 	}
 	for k, p := range pages {
-		objs, err := s.eng.Objects(b.key(), b.data, p)
+		objs, err := s.eng.Objects(b.key(), b.data.bytes(), p)
 		if err != nil {
 			return nil, err
 		}

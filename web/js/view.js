@@ -51,8 +51,10 @@ function build() {
     watcher.observe(el);
   });
 }
+// free lets go of a picture at once; browsers keep detached ones for long.
+function free(im) { if (im) { im.onload = im.onerror = null; im.remove(); im.removeAttribute('src'); } }
 function unload(p) {
-  p.img?.remove(); p.img = null; p.src = '';
+  free(p.img); free(p.next); p.img = p.next = null; p.src = '';
   if (!p.html.contains(document.activeElement)) { p.html.replaceChildren(); p.flds.clear(); p.fsig = ''; }
   p.mul.replaceChildren(); p.top.replaceChildren();
 }
@@ -67,10 +69,11 @@ function image(p) {
   p.src = src;
   const im = new Image();
   im.draggable = false; im.alt = '';
+  free(p.next); p.next = im;
   im.onload = () => {
     if (p.src !== src || !p.near) return;
-    p.img?.remove();
-    p.img = im;
+    free(p.img);
+    p.img = im; p.next = null;
     p.el.prepend(im);
     p.html.querySelectorAll('.wait').forEach((f) => f.classList.remove('wait'));
   };

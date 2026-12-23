@@ -62,8 +62,10 @@ type Server struct {
 
 // New prepares a server. open lists files to show at start.
 func New(eng *engine.Engine, dirs Dirs, web fs.FS, open []string) *Server {
-	return &Server{eng: eng, ids: sign.Store{Dir: filepath.Join(dirs.Data, "identities")}, dirs: dirs, web: web,
+	s := &Server{eng: eng, ids: sign.Store{Dir: filepath.Join(dirs.Data, "identities")}, dirs: dirs, web: web,
 		docs: map[string]*doc{}, blobs: map[string][]byte{}, ticket: newID() + newID(), token: newID() + newID(), startup: open}
+	s.sweep()
+	return s
 }
 
 // Queue adds files for the page to open when it next asks.
@@ -167,6 +169,7 @@ func (s *Server) routes() http.Handler {
 	api("POST /api/dialog", s.dialog)
 	api("POST /api/quit", func(r *http.Request) (any, error) {
 		if s.Host.Quit != nil {
+			s.Close()
 			s.Host.Quit()
 		}
 		return nil, nil
@@ -239,6 +242,11 @@ func (s *Server) routes() http.Handler {
 		s.mu.Lock()
 		delete(s.docs, d.id)
 		s.mu.Unlock()
+		for _, b := range d.blobs() {
+			b.drop()
+		}
+		d.undo, d.redo = nil, nil
+		s.eng.Trim()
 		return nil, nil
 	})
 	docAPI("POST /api/doc/{id}/do", func(r *http.Request, d *doc) (any, error) {
@@ -259,14 +267,14 @@ func (s *Server) routes() http.Handler {
 		if err := body(r, &q); err != nil {
 			return nil, err
 		}
-		_, acc, err := s.eng.Open(d.orig, q.Password)
+		_, acc, err := s.eng.Open(d.orig.bytes(), q.Password)
 		if errors.Is(err, engine.ErrPassword) || (err == nil && !acc.Owner) {
 			return nil, errors.New("that is not the permissions password")
 		}
 		if err != nil {
 			return nil, err
 		}
-		if err := s.load(d, d.orig, q.Password); err != nil {
+		if err := s.load(d, d.orig.bytes(), q.Password); err != nil {
 			return nil, err
 		}
 		return d.view(), nil
@@ -322,19 +330,19 @@ func (s *Server) routes() http.Handler {
 		if h := float64(width) * b.pages[i].H / b.pages[i].W; h > 8000 {
 			width = max(16, int(float64(width)*8000/h))
 		}
-		png, err := s.eng.Render(b.key(), b.data, i, width)
+		png, err := s.eng.Render(b.key(), b.data.bytes(), i, width)
 		if err != nil {
 			reply(w, nil, err)
 			return
 		}
 		w.Header().Set("Content-Type", "image/png")
-		w.Header().Set("Cache-Control", "private, max-age=3600, immutable")
+		w.Header().Set("Cache-Control", "private, no-store")
 		w.Write(png)
 	})
 	pageAPI("GET /api/doc/{id}/page/{n}/text", func(r *http.Request, b *base, i int) (any, error) { return s.pageText(b, i) })
-	pageAPI("GET /api/doc/{id}/page/{n}/links", func(r *http.Request, b *base, i int) (any, error) { return s.eng.Links(b.key(), b.data, i) })
+	pageAPI("GET /api/doc/{id}/page/{n}/links", func(r *http.Request, b *base, i int) (any, error) { return s.eng.Links(b.key(), b.data.bytes(), i) })
 	pageAPI("GET /api/doc/{id}/page/{n}/objects", func(r *http.Request, b *base, i int) (any, error) {
-		return s.eng.Objects(b.key(), b.data, i)
+		return s.eng.Objects(b.key(), b.data.bytes(), i)
 	})
 	api("GET /api/doc/{id}/search", s.search)
 	m.HandleFunc("GET /api/doc/{id}/asset/{asset}", func(w http.ResponseWriter, r *http.Request) {
