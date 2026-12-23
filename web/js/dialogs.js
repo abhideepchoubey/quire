@@ -111,7 +111,7 @@ export function watermark() {
 }
 export function numbering(kind = 'page') {
   let k = kind;
-  const own = text('Page {page} of {pages}'), pre = text('ABC-'), start = num(1, { min: '0' }), dig = num(6, { min: '1', max: '12' }), pos = select(POS, 'bc'), sz = num(10, { min: '5', max: '40' }), ps = pagesField();
+  const own = text('Page {page} of {pages}'), pre = text('ABC-'), start = num(1, { min: '1' }), dig = num(6, { min: '1', max: '12' }), pos = select(POS, 'bc'), sz = num(10, { min: '5', max: '40' }), ps = pagesField();
   const extra = h('div');
   const draw = () => extra.replaceChildren(...(k === 'text' ? [field('Text', own, '{page} is the page number and {pages} the total.')] : k === 'bates' ? [h('div', { class: 'two' }, field('Prefix', pre), field('Digits', dig))] : []));
   draw();

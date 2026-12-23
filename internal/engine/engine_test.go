@@ -199,3 +199,14 @@ func TestPageOps(t *testing.T) {
 		t.Fatalf("%+v", l)
 	}
 }
+
+// Only {bates} is filled with zeros, whatever the length asked for.
+func TestNumbers(t *testing.T) {
+	e, d := newEngine(t), fixture(t, "contract.pdf")
+	d = must[[]byte](t)(e.Stamp(d, []int{0, 1}, TextStamp{Text: "[{page}/{pages}] ABC-{bates}.", Size: 9, Pos: "tr", Margin: 24, Start: 9, Digits: 6}))
+	for i, want := range []string{"[9/10] ABC-000009.", "[10/10] ABC-000010."} {
+		if s := strings.Join(must[Text](t)(e.Text("n", d, i)).Chars, ""); !strings.Contains(s, want) {
+			t.Errorf("page %d has no %q", i+1, want)
+		}
+	}
+}

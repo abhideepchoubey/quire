@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -27,8 +28,8 @@ type TextStamp struct {
 	Pos     string  `json:"pos"`   // two letters: t|m|b then l|c|r
 	Margin  float64 `json:"margin"`
 	Behind  bool    `json:"behind"`
-	Start   int     `json:"start"` // first page/Bates number
-	Digits  int     `json:"digits"`
+	Start   int     `json:"start"`  // first page/Bates number
+	Digits  int     `json:"digits"` // zeros fill {bates} up to this length
 }
 
 // Stamp draws text on pages.
@@ -56,11 +57,8 @@ func (e *Engine) Stamp(data []byte, pages []int, s TextStamp) ([]byte, error) {
 			if err != nil {
 				return err
 			}
-			num := strconv.Itoa(s.Start + k)
-			for len(num) < s.Digits {
-				num = "0" + num
-			}
-			text := strings.NewReplacer("{page}", num, "{bates}", num, "{pages}", strconv.Itoa(s.Start+len(pages)-1)).Replace(s.Text)
+			num := s.Start + k
+			text := strings.NewReplacer("{page}", strconv.Itoa(num), "{bates}", fmt.Sprintf("%0*d", s.Digits, num), "{pages}", strconv.Itoa(s.Start+len(pages)-1)).Replace(s.Text)
 			size := s.Size
 			if size <= 0 {
 				size = 0.7 * math.Hypot(info.W, info.H) / max(face.Width(text, 1), 1)
