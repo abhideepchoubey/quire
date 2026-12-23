@@ -14,6 +14,6 @@ jobs:
       - run: |
           tag=v$(cat VERSION)
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target main --title "Quire $(cat VERSION)" --notes "Downloads for Mac, Windows and Linux."
-          gh release upload "$tag" --clobber *.tar.gz *.zip *.exe *.dmg install.sh install.ps1 SHA256SUMS
+          gh release upload "$tag" --clobber *.tar.gz *.deb *.rpm *.zip *.exe *.dmg install.sh install.ps1 SHA256SUMS
         env:
           GH_TOKEN: ${{ github.token }}

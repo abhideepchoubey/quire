@@ -12,8 +12,11 @@ for arch in amd64 arm64; do
 	d=dist/$arch/quire
 	mkdir -p "$d"
 	CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=${version#v}" -o "$d/quire" ./cmd/quire
-	cp packaging/quire.desktop web/img/quire.svg LICENSE THIRD_PARTY_LICENSES "$d/"
+	cp packaging/linux/quire.desktop web/img/quire.svg LICENSE THIRD_PARTY_LICENSES "$d/"
 	tar -C "dist/$arch" --owner=0 --group=0 -czf "dist/quire-linux-$arch.tar.gz" quire
+	for kind in deb rpm; do
+		ARCH=$arch VERSION=${version#v} DIR=$d go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2 package -f packaging/linux/nfpm.yaml -p $kind -t "dist/quire-linux-$arch.$kind"
+	done
 	rm -r "dist/$arch"
 done
 d=dist/windows/Quire

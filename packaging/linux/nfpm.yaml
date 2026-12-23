@@ -1,0 +1,29 @@
+# The .deb and .rpm packages. packaging/build.sh fills in the variables.
+name: quire
+arch: ${ARCH}
+version: ${VERSION}
+section: editors
+priority: optional
+maintainer: The Quire authors <101349783+abhideepchoubey@users.noreply.github.com>
+description: |
+  PDF editor
+  Mark up, sign, fill in, edit, lock and convert PDF documents on your own computer.
+homepage: https://quire.abhideep.shop
+license: MIT
+contents:
+  - { src: "${DIR}/quire", expand: true, dst: /usr/bin/quire, file_info: { mode: 0755 } }
+  - { src: packaging/linux/quire.desktop, dst: /usr/share/applications/quire.desktop }
+  - { src: packaging/linux/quire.metainfo.xml, dst: /usr/share/metainfo/quire.metainfo.xml }
+  - { src: web/img/quire.svg, dst: /usr/share/icons/hicolor/scalable/apps/quire.svg }
+  - { src: LICENSE, dst: /usr/share/doc/quire/copyright }
+  - { src: THIRD_PARTY_LICENSES, dst: /usr/share/doc/quire/THIRD_PARTY_LICENSES }
+overrides:
+  deb:
+    depends: [libc6, libgtk-3-0t64 | libgtk-3-0, libwebkit2gtk-4.1-0]
+    recommends: [cups-client]
+    suggests: [tesseract-ocr]
+  rpm:
+    # Library names rather than package names, which differ between distributions.
+    depends: ["libc.so.6()(64bit)", "libgtk-3.so.0()(64bit)", "libwebkit2gtk-4.1.so.0()(64bit)"]
+    recommends: [cups-client]
+    suggests: [tesseract]

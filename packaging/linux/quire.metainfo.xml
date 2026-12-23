@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>shop.abhideep.quire</id>
+  <name>Quire</name>
+  <summary>Mark up, sign and edit PDF documents</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="shop.abhideep"><name>The Quire authors</name></developer>
+  <description>
+    <p>Highlight, write and draw on PDFs, fill in forms, sign, lock with a password, change text and pictures, and rearrange pages. Documents never leave your computer.</p>
+  </description>
+  <launchable type="desktop-id">quire.desktop</launchable>
+  <url type="homepage">https://quire.abhideep.shop</url>
+  <provides><binary>quire</binary></provides>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="1.1.1" date="2026-12-23"/></releases>
+</component>

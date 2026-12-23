@@ -1,6 +1,8 @@
 # Quire
 
-A PDF editor for Mac, Windows and Linux. Mark up, sign, fill in, edit, lock and convert PDFs. Documents never leave your computer.
+A PDF editor for Mac, Windows and Linux: https://quire.abhideep.shop
+
+Mark up, sign, fill in, edit, lock and convert PDFs. Documents never leave your computer.
 
 ![Quire with a marked-up contract](packaging/screenshot.png)
 
@@ -18,12 +20,12 @@ curl -fsSL https://github.com/abhideepchoubey/quire-website/releases/latest/down
 irm https://github.com/abhideepchoubey/quire-website/releases/latest/download/install.ps1 | iex
 ```
 
-Or download [Quire.dmg](https://github.com/abhideepchoubey/quire-website/releases/latest/download/Quire.dmg) or [Quire-Setup.exe](https://github.com/abhideepchoubey/quire-website/releases/latest/download/Quire-Setup.exe). Quire is not signed with a paid Apple or Microsoft certificate, so the first time the system warns you:
+Or download the app and open it: [Quire.dmg](https://github.com/abhideepchoubey/quire-website/releases/latest/download/Quire.dmg) for Mac, [Quire-Setup.exe](https://github.com/abhideepchoubey/quire-website/releases/latest/download/Quire-Setup.exe) for Windows, [quire-linux-amd64.deb](https://github.com/abhideepchoubey/quire-website/releases/latest/download/quire-linux-amd64.deb) for Ubuntu, Debian and Mint, or [quire-linux-amd64.rpm](https://github.com/abhideepchoubey/quire-website/releases/latest/download/quire-linux-amd64.rpm) for Fedora. Quire is not signed with a paid Apple or Microsoft certificate, so the first time the system warns you:
 
 - Mac: close the message, then choose Open Anyway in System Settings, Privacy & Security.
 - Windows: choose More info, then Run anyway.
 
-Nothing needs an administrator. On Linux, these packages add more:
+Only the `.deb` and `.rpm` ask for your password, and they bring everything they need. After the one-line install on Linux, these packages add more:
 
 | For | Debian, Ubuntu | Without it |
 | --- | --- | --- |
@@ -32,7 +34,7 @@ Nothing needs an administrator. On Linux, these packages add more:
 
 Text recognition uses Tesseract on every system: `brew install tesseract`, `winget install UB-Mannheim.TesseractOCR` or `sudo apt install tesseract-ocr`.
 
-Uninstall on Mac and Linux with the command below, and on Windows from Settings, Apps.
+Uninstall on Windows from Settings, Apps, and a `.deb` or `.rpm` like any other package (`sudo apt remove quire`). After the one-line install:
 
 ```bash
 curl -fsSL https://github.com/abhideepchoubey/quire-website/releases/latest/download/install.sh | sh -s -- --uninstall

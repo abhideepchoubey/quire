@@ -77,11 +77,28 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: screen-windows, path: "*.png" }
 
+  try-linux:
+    needs: linux-windows
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:24.04", file: quire-linux-amd64.deb, runner: ubuntu-latest }
+          - { image: "debian:12", file: quire-linux-amd64.deb, runner: ubuntu-latest }
+          - { image: "fedora:latest", file: quire-linux-amd64.rpm, runner: ubuntu-latest }
+          - { image: "ubuntu:24.04", file: quire-linux-arm64.deb, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, name: linux-windows }
+      - run: docker run --rm -e DEBIAN_FRONTEND=noninteractive -v "$PWD:/w" -w /w "${{ matrix.image }}" sh packaging/linux/try.sh "dist/${{ matrix.file }}"
+
   # Keeps the tested packages on a branch of their own, which only ever holds
   # the newest ones. packaging/publish.sh takes them from there.
   packages:
     if: github.event_name == 'push'
-    needs: [test, try-mac, try-windows]
+    needs: [test, try-mac, try-windows, try-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
