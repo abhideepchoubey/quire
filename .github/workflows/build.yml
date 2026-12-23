@@ -2,7 +2,7 @@ name: build
 on:
   push:
     branches: [main, mac-app]
-    tags: ['v*']
+    paths-ignore: ['*.md']
   pull_request:
 permissions:
   contents: read
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - run: sudo apt-get update && sudo apt-get install -y nsis
-      - run: packaging/build.sh "${{ github.ref_type == 'tag' && github.ref_name || '0.0.1' }}" "$GITHUB_REPOSITORY"
+      - run: packaging/build.sh
       - uses: actions/upload-artifact@v4
         with: { name: linux-windows, path: dist/* }
 
@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
-      - run: packaging/mac/build.sh "${{ github.ref_type == 'tag' && github.ref_name || '0.0.1' }}"
+      - run: packaging/mac/build.sh
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: dist/*.* }
 
@@ -76,21 +76,3 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: screen-windows, path: "*.png" }
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, try-mac, try-windows]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: dist, merge-multiple: true }
-      - run: sh packaging/sums.sh
-      # The release already exists when it was made on the website.
-      - run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-        env:
-          GH_TOKEN: ${{ github.token }}

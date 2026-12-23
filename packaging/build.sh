@@ -4,8 +4,8 @@
 # Usage: packaging/build.sh [version] [owner/repo]
 set -eu
 cd "$(dirname "$0")/.."
-version=${1:-$(git describe --tags --always 2>/dev/null || echo dev)}
-repo=${2:-abhideepchoubey/quire}
+version=${1:-$(cat VERSION)}
+repo=${2:-abhideepchoubey/quire-website} # where the installers download from
 rm -rf dist
 mkdir -p dist
 for arch in amd64 arm64; do

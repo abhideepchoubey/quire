@@ -9,16 +9,16 @@ A PDF editor for Mac, Windows and Linux. Mark up, sign, fill in, edit, lock and 
 **Mac** (macOS 13 or later, Apple silicon and Intel) and **Linux** (64-bit Intel/AMD or ARM, glibc based):
 
 ```bash
-curl -fsSL https://github.com/abhideepchoubey/quire/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/abhideepchoubey/quire-website/releases/latest/download/install.sh | sh
 ```
 
 **Windows** 10 or 11, in PowerShell:
 
 ```powershell
-irm https://github.com/abhideepchoubey/quire/releases/latest/download/install.ps1 | iex
+irm https://github.com/abhideepchoubey/quire-website/releases/latest/download/install.ps1 | iex
 ```
 
-Or download [Quire.dmg](https://github.com/abhideepchoubey/quire/releases/latest/download/Quire.dmg) or [Quire-Setup.exe](https://github.com/abhideepchoubey/quire/releases/latest/download/Quire-Setup.exe). Quire is not signed with a paid Apple or Microsoft certificate, so the first time the system warns you:
+Or download [Quire.dmg](https://github.com/abhideepchoubey/quire-website/releases/latest/download/Quire.dmg) or [Quire-Setup.exe](https://github.com/abhideepchoubey/quire-website/releases/latest/download/Quire-Setup.exe). Quire is not signed with a paid Apple or Microsoft certificate, so the first time the system warns you:
 
 - Mac: close the message, then choose Open Anyway in System Settings, Privacy & Security.
 - Windows: choose More info, then Run anyway.
@@ -35,7 +35,7 @@ Text recognition uses Tesseract on every system: `brew install tesseract`, `wing
 Uninstall on Mac and Linux with the command below, and on Windows from Settings, Apps.
 
 ```bash
-curl -fsSL https://github.com/abhideepchoubey/quire/releases/latest/download/install.sh | sh -s -- --uninstall
+curl -fsSL https://github.com/abhideepchoubey/quire-website/releases/latest/download/install.sh | sh -s -- --uninstall
 ```
 
 ## What it does
@@ -55,7 +55,6 @@ curl -fsSL https://github.com/abhideepchoubey/quire/releases/latest/download/ins
 - Word export keeps text and basic styling, not layout or pictures.
 - A digital ID made in Quire is self-issued. Other people's readers show it as unverified until they trust it. For automatic trust, import an ID from a certificate authority.
 
-
 ## Development
 
 Go for the engine, server and window; plain HTML, CSS and JavaScript in `web/` for the interface, embedded in the binary. PDFium runs as WebAssembly, so no C compiler is needed.
@@ -69,9 +68,17 @@ go test ./...
 ```
 
 ```bash
-packaging/build.sh v1.0.0
+packaging/build.sh
 ```
 
-The Mac packages come from `packaging/mac/build.sh`, which runs on a Mac. Publishing a release on GitHub with a tag such as `v1.0.0` builds, tries out and attaches the packages for all three systems.
+The Mac packages come from `packaging/mac/build.sh`, which runs on a Mac. GitHub builds and tries out the packages for all three systems on every push to `main`.
+
+To publish a new version, change `VERSION`, push `main`, wait for the build to pass, then run:
+
+```bash
+packaging/publish.sh
+```
+
+It sends the packages to the website repository, which makes a release of them. This repository can therefore be private while the downloads stay public.
 
 MIT licensed. See `THIRD_PARTY_LICENSES` for the components inside.

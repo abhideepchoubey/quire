@@ -125,6 +125,7 @@ func New(title string, w, h int, dir string) (*Native, error) {
 	}
 	v := edge.NewChromium()
 	v.DataPath = dir
+	v.NavigationCompletedCallback = func(*edge.ICoreWebView2, *edge.ICoreWebView2NavigationCompletedEventArgs) { n.redraw() }
 	v.Embed(n.hwnd)
 	n.view = v
 	if s, err := v.GetSettings(); err == nil {
@@ -182,6 +183,17 @@ func (n *Native) proc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 	return call(user32, "DefWindowProcW", hwnd, uintptr(msg), wp, lp)
 }
 
+// redraw makes the page appear. A view made while its window was hidden stays
+// blank until its visibility changes (WebView2Feedback issue 1077).
+func (n *Native) redraw() {
+	if n.view == nil {
+		return
+	}
+	n.view.Hide()
+	n.view.Show()
+	n.view.Resize()
+}
+
 func (n *Native) post(f func()) {
 	n.tasks <- f
 	call(user32, "PostMessageW", n.hwnd, wmApp, 0, 0)
@@ -198,6 +210,7 @@ func (n *Native) Do(f func()) {
 func (n *Native) Run(url string) {
 	n.view.Navigate(url)
 	call(user32, "ShowWindow", n.hwnd, swShow)
+	n.redraw()
 	call(user32, "SetForegroundWindow", n.hwnd)
 	n.view.Focus()
 	var m message

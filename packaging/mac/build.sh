@@ -3,7 +3,7 @@
 # Usage: packaging/mac/build.sh [version]
 set -eu
 cd "$(dirname "$0")/../.."
-version=${1:-0.0.0}
+version=${1:-$(cat VERSION)}
 version=${version#v}
 app=dist/mac/Quire.app
 rm -rf dist/mac

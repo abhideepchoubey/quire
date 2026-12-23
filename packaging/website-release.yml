@@ -1,0 +1,19 @@
+# Lives on the "downloads" branch: turns the files there into a release.
+name: release
+on:
+  push:
+    branches: [downloads]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sha256sum -c SHA256SUMS
+      - run: |
+          tag=v$(cat VERSION)
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target main --title "Quire $(cat VERSION)" --notes "Downloads for Mac, Windows and Linux."
+          gh release upload "$tag" --clobber *.tar.gz *.zip *.exe *.dmg install.sh install.ps1 SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}

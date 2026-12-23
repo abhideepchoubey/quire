@@ -27,6 +27,11 @@ Shot 'windows'
 $m = New-Object IO.MemoryStream # a small copy in the log, for a quick look
 [Drawing.Image]::FromFile("$PWD\windows.png").Save($m, [Drawing.Imaging.ImageFormat]::Jpeg)
 "PICTURE $([Convert]::ToBase64String($m.ToArray()))"
+$pic = [Drawing.Bitmap]::FromFile("$PWD\windows.png") # a blank window has hardly any colours
+$seen = @{}
+for ($x = 60; $x -lt $pic.Width - 60; $x += 7) { for ($y = 60; $y -lt $pic.Height - 90; $y += 7) { $c = $pic.GetPixel($x, $y); if ($c.R -gt 240 -and $c.G -gt 200 -and $c.G -lt 230 -and $c.B -lt 110) { $seen['yellow']++ }; if ($c.R -lt 20 -and $c.G -gt 50 -and $c.G -lt 70 -and $c.B -lt 55) { $seen['green']++ } } }
+"yellow $($seen['yellow']) green $($seen['green'])"
+if (-not $seen['yellow'] -or -not $seen['green']) { throw 'the window is blank' }
 $p.Refresh()
 "window: '$($p.MainWindowTitle)' exited: $($p.HasExited)"
 if (-not $ok) { throw 'the document did not open' }
