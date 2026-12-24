@@ -3,8 +3,8 @@
 $ErrorActionPreference = 'Stop'
 $id = Get-Content "$PSScriptRoot\identity.json" -Raw | ConvertFrom-Json
 $cert = New-SelfSignedCertificate -Type Custom -Subject $id.publisher -KeyUsage DigitalSignature -FriendlyName test -CertStoreLocation Cert:\CurrentUser\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
-Export-Certificate $cert test.cer | Out-Null
-Import-Certificate test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+Export-Certificate -Cert $cert -FilePath test.cer | Out-Null
+Import-Certificate -FilePath test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 Copy-Item dist\Quire-Store.msix test.msix
 $sign = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Select-Object -Last 1
 & $sign.FullName sign /fd SHA256 /sha1 $cert.Thumbprint test.msix
