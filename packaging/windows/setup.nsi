@@ -12,6 +12,7 @@ VIProductVersion "${VERSION}.0"
 VIAddVersionKey ProductName "Quire"
 VIAddVersionKey FileDescription "Quire Setup"
 VIAddVersionKey FileVersion "${VERSION}"
+VIAddVersionKey CompanyName "Abhideep Choubey"
 VIAddVersionKey LegalCopyright "The Quire authors"
 !define MUI_ICON "quire.ico"
 !define MUI_UNICON "quire.ico"
@@ -47,7 +48,7 @@ free:
   WriteRegStr HKCU "Software\RegisteredApplications" "Quire" "Software\Quire\Capabilities"
   WriteRegStr HKCU "${KEY}" "DisplayName" "Quire"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${KEY}" "Publisher" "The Quire authors"
+  WriteRegStr HKCU "${KEY}" "Publisher" "Abhideep Choubey"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\quire.exe"
   WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKCU "${KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'

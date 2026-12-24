@@ -4,7 +4,7 @@ arch: ${ARCH}
 version: ${VERSION}
 section: editors
 priority: optional
-maintainer: The Quire authors <101349783+abhideepchoubey@users.noreply.github.com>
+maintainer: Abhideep Choubey <101349783+abhideepchoubey@users.noreply.github.com>
 description: |
   PDF editor
   Mark up, sign, fill in, edit, lock and convert PDF documents on your own computer.

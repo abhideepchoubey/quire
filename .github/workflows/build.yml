@@ -42,6 +42,12 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - run: packaging/mac/build.sh
+        env:
+          MAC_CERT: ${{ secrets.MAC_CERT }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          MAC_API_KEY: ${{ secrets.MAC_API_KEY }}
+          MAC_API_KEY_ID: ${{ secrets.MAC_API_KEY_ID }}
+          MAC_API_ISSUER: ${{ secrets.MAC_API_ISSUER }}
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: dist/*.* }
 
@@ -77,6 +83,24 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: screen-windows, path: "*.png" }
 
+  # The package for the Microsoft Store. It is downloaded from the run by hand
+  # and sent in through Partner Center.
+  store:
+    needs: linux-windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, name: linux-windows }
+      - run: packaging/windows/store/build.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with: { name: store, path: dist/Quire-Store.msix }
+      - run: packaging/windows/store/try.ps1
+        shell: powershell
+      - run: packaging/windows/store/certify.ps1
+        shell: powershell
+
   try-linux:
     needs: linux-windows
     strategy:
@@ -98,7 +122,7 @@ jobs:
   # the newest ones. packaging/publish.sh takes them from there.
   packages:
     if: github.event_name == 'push'
-    needs: [test, try-mac, try-windows, try-linux]
+    needs: [test, try-mac, try-windows, try-linux, store]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -108,6 +132,7 @@ jobs:
         with: { path: dist, merge-multiple: true }
       - run: |
           sh packaging/sums.sh
+          rm -f dist/*.msix # only for the Store
           cp VERSION dist/
           name=$(git log -1 --format=%an) email=$(git log -1 --format=%ae)
           cd dist
