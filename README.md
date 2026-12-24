@@ -23,7 +23,7 @@ irm https://github.com/abhideepchoubey/quire-website/releases/latest/download/in
 Or download the app and open it: [Quire.dmg](https://github.com/abhideepchoubey/quire-website/releases/latest/download/Quire.dmg) for Mac, [Quire-Setup.exe](https://github.com/abhideepchoubey/quire-website/releases/latest/download/Quire-Setup.exe) for Windows, [quire-linux-amd64.deb](https://github.com/abhideepchoubey/quire-website/releases/latest/download/quire-linux-amd64.deb) for Ubuntu, Debian and Mint, or [quire-linux-amd64.rpm](https://github.com/abhideepchoubey/quire-website/releases/latest/download/quire-linux-amd64.rpm) for Fedora. Quire is not signed with a paid Apple or Microsoft certificate, so the first time the system warns you:
 
 - Mac: close the message, then choose Open Anyway in System Settings, Privacy & Security.
-- Windows: choose More info, then Run anyway.
+- Windows: choose More info, then Run anyway. Where Smart App Control is on, Windows 11 blocks Quire with no such choice, because it is not signed yet.
 
 Only the `.deb` and `.rpm` ask for your password, and they bring everything they need. After the one-line install on Linux, these packages add more:
 
